@@ -27,7 +27,7 @@ See [docs/multiplatform-architecture.md](docs/multiplatform-architecture.md) for
 
 The initial interface has a pan/zoom canvas, pixel placement, erasing, colour palette, world switching and the Anarchy warning. The current drawing prototype is local to the browser and is not yet shared or persisted.
 
-The shared coordinate helpers, versioned API contracts and sparse chunk codec are groundwork for the common world protocol. They are not yet connected to a live database or multiplayer API.
+The shared coordinate helpers, versioned API contracts, sparse chunk codec and placement payload validator are groundwork for the common world protocol. The initial Supabase schema is drafted in `supabase/migrations`, but has not been applied. These pieces are not yet connected to a live database or multiplayer API.
 
 ## Security principles
 
