@@ -27,7 +27,7 @@ See [docs/multiplatform-architecture.md](docs/multiplatform-architecture.md) for
 
 The initial interface has a pan/zoom canvas, pixel placement, erasing, colour palette, world switching and the Anarchy warning. The current drawing prototype is local to the browser and is not yet shared or persisted.
 
-The shared coordinate helpers, versioned API contracts, sparse chunk codec and placement validator are groundwork for the common world protocol. The initial database migrations are applied to the dedicated Markd Supabase project. An authenticated `place-pixel` Edge Function and atomic server-side placement RPC are deployed. Chunk reads and change-feed endpoints are still to come. The chunk and change tables are already published to Supabase Realtime for the next client-integration step.
+The shared coordinate helpers, versioned API contracts, sparse chunk codec and placement validator are groundwork for the common world protocol. The initial database migrations are applied to the dedicated Markd Supabase project. An authenticated `place-pixel` Edge Function, public `get-chunk` Edge Function and atomic server-side placement RPC are deployed. Chunk and change tables are published to Supabase Realtime. The web client is not yet connected to these endpoints, and change-feed/profile endpoints remain to be implemented.
 
 ## Security principles
 
