@@ -23,5 +23,7 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install
+      - name: Test world coordinate helpers
+        run: npm test
       - name: Build web client
         run: npm run build
