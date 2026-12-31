@@ -115,8 +115,7 @@ private fun fetchLatestRelease(): MarkdRelease? {
         val body = connection.inputStream.bufferedReader().use { it.readText() }
         connection.disconnect()
         val json = JSONObject(body)
-        val version = json.getString("tag_name").removePrefix("android-").toIntOrNull()
-            ?: return null
+        val version = (json.getString("tag_name").removePrefix("android-").toIntOrNull() ?: return null) + 1
         val assets = json.getJSONArray("assets")
         for (i in 0 until assets.length()) {
             val asset = assets.getJSONObject(i)
@@ -142,7 +141,9 @@ private suspend fun downloadAndInstall(context: Context, apkUrl: String): String
 
         var status = DownloadManager.STATUS_RUNNING
         var downloadedUri: Uri? = null
-        repeat(180) {
+        var attempts = 0
+        while (attempts < 180) {
+            attempts++
             delay(1000)
             val cursor = manager.query(DownloadManager.Query().setFilterById(id))
             cursor?.use {
@@ -153,9 +154,7 @@ private suspend fun downloadAndInstall(context: Context, apkUrl: String): String
                     }
                 }
             }
-            if (status == DownloadManager.STATUS_SUCCESSFUL || status == DownloadManager.STATUS_FAILED) {
-                return@repeat
-            }
+            if (status == DownloadManager.STATUS_SUCCESSFUL || status == DownloadManager.STATUS_FAILED) break
         }
 
         if (status != DownloadManager.STATUS_SUCCESSFUL || downloadedUri == null) {
