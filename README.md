@@ -15,7 +15,7 @@ Markd is one persistent collaborative pixel world, designed to be experienced ac
 
 - Next.js App Router + TypeScript for the web client.
 - HTML Canvas renderer for the web.
-- Supabase is the planned persistence, identity and realtime layer.
+- Supabase provides the dedicated persistence and identity foundation; the first authenticated pixel-placement Edge Function is deployed.
 - Vercel hosting.
 - Shared, versioned world contracts and coordinate utilities in `lib/world`.
 - Infinite world divided into 256 x 256 chunks, including negative coordinates.
@@ -27,7 +27,7 @@ See [docs/multiplatform-architecture.md](docs/multiplatform-architecture.md) for
 
 The initial interface has a pan/zoom canvas, pixel placement, erasing, colour palette, world switching and the Anarchy warning. The current drawing prototype is local to the browser and is not yet shared or persisted.
 
-The shared coordinate helpers, versioned API contracts, sparse chunk codec and placement payload validator are groundwork for the common world protocol. The initial Supabase schema is drafted in `supabase/migrations`, but has not been applied. These pieces are not yet connected to a live database or multiplayer API.
+The shared coordinate helpers, versioned API contracts, sparse chunk codec and placement validator are groundwork for the common world protocol. The initial database migrations are applied to the dedicated Markd Supabase project. An authenticated `place-pixel` Edge Function and atomic server-side placement RPC are deployed. Chunk reads, change feeds and realtime subscriptions are still to come.
 
 ## Security principles
 
@@ -42,7 +42,7 @@ The shared coordinate helpers, versioned API contracts, sparse chunk codec and p
 
 Copy `.env.example` to `.env.local` and fill in the public URL and publishable key from the dedicated Markd Supabase project. Never place a Supabase secret/service-role key in a `NEXT_PUBLIC_` variable or browser code.
 
-The initial database migrations have been applied to the dedicated Markd project. Pixel placement is not yet wired to a live API; client writes remain disabled until the authenticated server-side placement endpoint is implemented.
+The initial database migrations have been applied to the dedicated Markd project. The `place-pixel` Edge Function requires an authenticated user and uses a server-only RPC for atomic chunk updates. Client apps must never receive a service-role/secret key.
 
 ## Development
 
