@@ -84,12 +84,15 @@ paths:
           $ref: "#/components/responses/ApiError"
         "500":
           $ref: "#/components/responses/ApiError"
-  /worlds/{worldId}/changes:
+  /get-changes:
     get:
       operationId: getWorldChanges
-      summary: Fetch changes after an opaque server cursor
+      summary: Fetch a page of world changes after an opaque cursor
       parameters:
-        - $ref: "#/components/parameters/WorldId"
+        - name: world
+          in: query
+          required: true
+          schema: { type: string, enum: [controlled, anarchy] }
         - name: cursor
           in: query
           required: false
@@ -113,6 +116,10 @@ paths:
                       $ref: "#/components/schemas/WorldChange"
                   nextCursor:
                     type: [string, "null"]
+        "400":
+          $ref: "#/components/responses/ApiError"
+        "500":
+          $ref: "#/components/responses/ApiError"
   /me:
     get:
       operationId: getMyProfile
@@ -206,12 +213,16 @@ components:
             y: { type: integer }
         revision: { type: integer, minimum: 1 }
     WorldChange:
-      allOf:
-        - $ref: "#/components/schemas/PlacementResult"
-        - type: object
-          required: [eventId]
-          properties:
-            eventId: { type: string }
+      type: object
+      required: [eventId, world, x, y, color, chunkRevision, placedAt]
+      properties:
+        eventId: { type: string, format: uuid }
+        world: { type: string, enum: [controlled, anarchy] }
+        x: { type: integer }
+        y: { type: integer }
+        color: { type: string, pattern: "^#[0-9a-fA-F]{6}$" }
+        chunkRevision: { type: integer, minimum: 1 }
+        placedAt: { type: string, format: date-time }
     Profile:
       type: object
       required: [id, displayName, linkedPlatforms]
