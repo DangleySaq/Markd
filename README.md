@@ -2,26 +2,46 @@
 
 **One canvas. Infinite possibilities.**
 
-Markd is a persistent, infinite collaborative pixel canvas with two shared worlds: Controlled and Anarchy. Both worlds share coordinates and a global pool of Lucky Pixel discoveries.
+Markd is one persistent collaborative pixel world, designed to be experienced across web, Android and Roblox. Every client shares the same worlds, coordinates, pixel history and reward system.
 
-## Stack
-- Next.js App Router + TypeScript
-- HTML Canvas renderer
-- Supabase for authentication, persistence, realtime and server-side reward validation
-- Vercel hosting
+## Platforms
+
+- **Web:** full infinite canvas and primary beta experience.
+- **Android:** planned native, touch-first client.
+- **Roblox:** planned 3D social hub connected to the same shared canvas.
+- **Future:** platform-neutral API designed to support additional clients.
+
+## Architecture
+
+- Next.js App Router + TypeScript for the web client.
+- HTML Canvas renderer for the web.
+- Supabase is the planned persistence, identity and realtime layer.
+- Vercel hosting.
+- Shared, versioned world contracts and coordinate utilities in `lib/world`.
+- Infinite world divided into 256 x 256 chunks, including negative coordinates.
+- Platform clients communicate through a server-authoritative API. Privileged database credentials never belong in client apps.
+
+See [docs/multiplatform-architecture.md](docs/multiplatform-architecture.md) for the cross-platform plan.
 
 ## Current milestone
-The initial playable interface includes a pan/zoom canvas, pixel placement, erasing, colour palette, world switching and the Anarchy warning. At this stage, drawing is local to the browser and is not yet shared or persisted. The next milestone connects the canvas to Supabase so multiple people can draw together.
+
+The initial interface has a pan/zoom canvas, pixel placement, erasing, colour palette, world switching and the Anarchy warning. The current drawing prototype is local to the browser and is not yet shared or persisted.
+
+The shared coordinate helpers, versioned API contracts and sparse chunk codec are groundwork for the common world protocol. They are not yet connected to a live database or multiplayer API.
 
 ## Security principles
+
 - Lucky Pixel coordinates remain server-side secrets.
 - Reward claims are validated and committed atomically on the server.
-- The browser is never authoritative for reward ownership.
+- Clients are never authoritative for reward ownership or placement validation.
 - Both worlds share one global reward inventory.
 - Rate limits, bot detection and auditable claim events are required before rewards go live.
+- Platform identity linking must be verified server-side.
 
 ## Development
+
 ```bash
 npm install
 npm run dev
-``
+npm run build
+```
