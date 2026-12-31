@@ -69,7 +69,7 @@ fun UpdateChecker() {
                         style = MaterialTheme.typography.titleSmall
                     )
                     Text(
-                        message ?: "A newer build is ready to install.",
+                        message ?: "Version ${BuildConfig.VERSION_NAME} is installed. New build ${available?.version?.plus(1)} is ready.",
                         color = Color(0xFFB8C7E8),
                         style = MaterialTheme.typography.bodySmall
                     )
