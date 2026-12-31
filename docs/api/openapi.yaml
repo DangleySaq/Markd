@@ -1,0 +1,229 @@
+openapi: 3.1.0
+info:
+  title: Markd Shared World API
+  version: 1.0.0
+  description: >
+    Platform-neutral API contract for the Markd web, Android and Roblox clients.
+    The server is authoritative for identity, placements, cooldowns and rewards.
+servers:
+  - url: https://api.markd.world/v1
+    description: Planned production API host
+security:
+  - bearerAuth: []
+paths:
+  /worlds:
+    get:
+      operationId: listWorlds
+      summary: List worlds available to the authenticated user
+      responses:
+        "200":
+          description: Available worlds
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [worlds]
+                properties:
+                  worlds:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/World"
+  /worlds/{worldId}/chunks:
+    get:
+      operationId: getChunk
+      summary: Fetch one sparse chunk snapshot
+      parameters:
+        - $ref: "#/components/parameters/WorldId"
+        - name: x
+          in: query
+          required: true
+          schema: { type: integer }
+        - name: y
+          in: query
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Chunk snapshot. Empty chunks return an empty pixels array.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChunkSnapshot"
+        "400":
+          $ref: "#/components/responses/ApiError"
+  /worlds/{worldId}/pixels:
+    post:
+      operationId: placePixel
+      summary: Request a pixel placement
+      parameters:
+        - $ref: "#/components/parameters/WorldId"
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PixelPlacement"
+      responses:
+        "201":
+          description: Placement accepted by the authoritative server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlacementResult"
+        "401":
+          $ref: "#/components/responses/ApiError"
+        "409":
+          $ref: "#/components/responses/ApiError"
+        "429":
+          $ref: "#/components/responses/ApiError"
+  /worlds/{worldId}/changes:
+    get:
+      operationId: getWorldChanges
+      summary: Fetch changes after an opaque server cursor
+      parameters:
+        - $ref: "#/components/parameters/WorldId"
+        - name: cursor
+          in: query
+          required: false
+          schema: { type: string }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 1000, default: 250 }
+      responses:
+        "200":
+          description: Ordered change batch and next cursor
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [changes, nextCursor]
+                properties:
+                  changes:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/WorldChange"
+                  nextCursor:
+                    type: [string, "null"]
+  /me:
+    get:
+      operationId: getMyProfile
+      summary: Get the authenticated Markd profile and linked platform identities
+      responses:
+        "200":
+          description: Current profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Profile"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    WorldId:
+      name: worldId
+      in: path
+      required: true
+      schema:
+        type: string
+        enum: [controlled, anarchy]
+  responses:
+    ApiError:
+      description: Structured Markd API error
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+  schemas:
+    World:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          enum: [controlled, anarchy]
+        name:
+          type: string
+    ChunkSnapshot:
+      type: object
+      required: [schema, world, chunk, revision, pixels]
+      properties:
+        schema:
+          type: integer
+          const: 1
+        world:
+          type: string
+          enum: [controlled, anarchy]
+        chunk:
+          type: object
+          required: [x, y]
+          properties:
+            x: { type: integer }
+            y: { type: integer }
+        revision:
+          type: integer
+          minimum: 0
+        pixels:
+          type: array
+          items:
+            type: object
+            required: [i, c]
+            properties:
+              i: { type: integer, minimum: 0, maximum: 65535 }
+              c: { type: string, pattern: "^#[0-9a-fA-F]{6}$" }
+    PixelPlacement:
+      type: object
+      required: [x, y, color]
+      properties:
+        x: { type: integer }
+        y: { type: integer }
+        color: { type: string, pattern: "^#[0-9a-fA-F]{6}$" }
+    PlacementResult:
+      type: object
+      required: [accepted, world, x, y, color, chunkRevision, placedAt]
+      properties:
+        accepted: { type: boolean, const: true }
+        world: { type: string, enum: [controlled, anarchy] }
+        x: { type: integer }
+        y: { type: integer }
+        color: { type: string, pattern: "^#[0-9a-fA-F]{6}$" }
+        chunkRevision: { type: integer, minimum: 0 }
+        placedAt: { type: string, format: date-time }
+    WorldChange:
+      allOf:
+        - $ref: "#/components/schemas/PlacementResult"
+        - type: object
+          required: [eventId]
+          properties:
+            eventId: { type: string }
+    Profile:
+      type: object
+      required: [id, displayName, linkedPlatforms]
+      properties:
+        id: { type: string }
+        displayName: { type: string }
+        linkedPlatforms:
+          type: array
+          items:
+            type: string
+            enum: [web, android, roblox]
+    ApiError:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              enum: [UNAUTHENTICATED, INVALID_COORDINATE, INVALID_COLOR, COOLDOWN, RATE_LIMITED, WORLD_UNAVAILABLE, CONFLICT, FORBIDDEN]
+            message: { type: string }
+            retryAfterMs: { type: integer, minimum: 0 }
