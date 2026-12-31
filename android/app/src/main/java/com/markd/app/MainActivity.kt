@@ -14,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import androidx.compose.ui.res.painterResource
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,10 +67,10 @@ private fun MarkdApp() {
                 Modifier.fillMaxWidth().background(Color(0xFF111827)).padding(horizontal = 18.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("M", color = Color(0xFF8EA8FF), fontSize = 26.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Black)
+                Image(painter = painterResource(R.drawable.markd_symbol), contentDescription = "Markd logo", modifier = Modifier.size(38.dp))
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("markd", fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                    Text("Markd", fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                     Text("ONE WORLD. EVERY PIXEL.", fontSize = 9.sp, color = Color(0xFF94A3B8), letterSpacing = 1.4.sp)
                 }
                 Surface(shape = RoundedCornerShape(50), color = Color(0xFF1E293B)) {
