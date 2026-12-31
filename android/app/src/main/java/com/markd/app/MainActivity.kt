@@ -3,8 +3,8 @@ package com.markd.app
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -22,9 +22,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.min
 
 private data class Pixel(val x: Int, val y: Int, val color: Color)
 private val palette = listOf(
@@ -44,8 +48,10 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun MarkdApp() {
     var selectedColor by remember { mutableStateOf(palette[2]) }
+    var isErasing by remember { mutableStateOf(false) }
     var zoom by remember { mutableFloatStateOf(1f) }
     var pan by remember { mutableStateOf(Offset.Zero) }
+    var viewportSize by remember { mutableStateOf(IntSize.Zero) }
     var activeWorld by remember { mutableStateOf("Controlled") }
     var pixels by remember {
         mutableStateOf(
@@ -55,6 +61,30 @@ private fun MarkdApp() {
                 Pixel(0, 1, Color(0xFF3B82F6)), Pixel(1, 1, Color(0xFF8B5CF6)),
                 Pixel(2, 1, Color(0xFFEC4899)), Pixel(-1, 0, Color(0xFF06B6D4))
             )
+        )
+    }
+
+    fun fitArtwork() {
+        if (pixels.isEmpty() || viewportSize.width == 0 || viewportSize.height == 0) {
+            zoom = 1f
+            pan = Offset.Zero
+            return
+        }
+        val minX = pixels.minOf { it.x }
+        val maxX = pixels.maxOf { it.x }
+        val minY = pixels.minOf { it.y }
+        val maxY = pixels.maxOf { it.y }
+        val spanX = (maxX - minX + 1).toFloat()
+        val spanY = (maxY - minY + 1).toFloat()
+        val nextZoom = min(
+            viewportSize.width * 0.72f / (spanX * 24f),
+            viewportSize.height * 0.72f / (spanY * 24f)
+        ).coerceIn(0.12f, 8f)
+        zoom = nextZoom
+        val cell = 24f * nextZoom
+        pan = Offset(
+            -((minX + maxX) / 2f) * cell,
+            -((minY + maxY) / 2f) * cell
         )
     }
 
@@ -91,9 +121,12 @@ private fun MarkdApp() {
                 Text("${(zoom * 100).toInt()}%", color = Color(0xFF94A3B8), fontSize = 12.sp)
             }
 
-            Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp).background(Color(0xFF050810), RoundedCornerShape(16.dp))) {
+            Box(
+                Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp)
+                    .background(Color(0xFF050810), RoundedCornerShape(16.dp))
+            ) {
                 Canvas(
-                    Modifier.fillMaxSize()
+                    Modifier.fillMaxSize().onSizeChanged { viewportSize = it }
                         .pointerInput(Unit) {
                             detectTransformGestures { centroid, panChange, zoomChange, _ ->
                                 val nextZoom = (zoom * zoomChange).coerceIn(0.12f, 8f)
@@ -102,12 +135,17 @@ private fun MarkdApp() {
                                 zoom = nextZoom
                             }
                         }
-                        .pointerInput(zoom, pan, selectedColor) {
+                        .pointerInput(zoom, pan, selectedColor, isErasing) {
                             detectTapGestures { point ->
                                 val cell = 24f * zoom
                                 val worldX = floor((point.x - size.width / 2f - pan.x) / cell).toInt()
                                 val worldY = floor((point.y - size.height / 2f - pan.y) / cell).toInt()
-                                pixels = pixels.filterNot { it.x == worldX && it.y == worldY } + Pixel(worldX, worldY, selectedColor)
+                                pixels = if (isErasing) {
+                                    pixels.filterNot { it.x == worldX && it.y == worldY }
+                                } else {
+                                    pixels.filterNot { it.x == worldX && it.y == worldY } +
+                                        Pixel(worldX, worldY, selectedColor)
+                                }
                             }
                         }
                 ) {
@@ -138,34 +176,60 @@ private fun MarkdApp() {
                         drawRect(pixel.color, Offset(px + inset, py + inset), androidx.compose.ui.geometry.Size(drawnSize, drawnSize))
                     }
                 }
+
                 Surface(Modifier.align(Alignment.TopStart).padding(12.dp), color = Color(0xCC111827), shape = RoundedCornerShape(10.dp)) {
-                    Text("Tap to place  •  Pinch to zoom  •  Drag to move", Modifier.padding(horizontal = 10.dp, vertical = 8.dp), fontSize = 10.sp, color = Color(0xFFCBD5E1))
+                    Text(
+                        if (isErasing) "Tap pixels to erase  •  Pinch to zoom  •  Drag to move"
+                        else "Tap to place  •  Pinch to zoom  •  Drag to move",
+                        Modifier.padding(horizontal = 10.dp, vertical = 8.dp), fontSize = 10.sp, color = Color(0xFFCBD5E1)
+                    )
                 }
+
                 Column(Modifier.align(Alignment.BottomEnd).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilledTonalButton(onClick = { zoom = (zoom * 1.25f).coerceAtMost(8f) }, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(46.dp)) { Text("+", fontSize = 22.sp) }
                     FilledTonalButton(onClick = { zoom = (zoom / 1.25f).coerceAtLeast(0.12f) }, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(46.dp)) { Text("−", fontSize = 22.sp) }
-                    FilledTonalButton(onClick = { zoom = 1f; pan = Offset.Zero }, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(46.dp)) { Text("⌖", fontSize = 20.sp) }
+                    FilledTonalButton(onClick = { zoom = 1f; pan = Offset.Zero }, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(46.dp)) { Text("1:1", fontSize = 12.sp) }
+                    FilledTonalButton(onClick = { pan = Offset.Zero }, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(46.dp)) { Text("⌖", fontSize = 20.sp) }
+                    FilledTonalButton(onClick = { fitArtwork() }, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(46.dp)) { Text("⤢", fontSize = 20.sp) }
                 }
             }
 
             Column(Modifier.fillMaxWidth().background(Color(0xFF111827)).padding(top = 12.dp, bottom = 18.dp)) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("YOUR COLOUR", color = Color(0xFF94A3B8), fontSize = 10.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, letterSpacing = 1.sp)
+                    Text("TOOLS & COLOURS", color = Color(0xFF94A3B8), fontSize = 10.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, letterSpacing = 1.sp)
                     Spacer(Modifier.weight(1f))
                     Text("LOCAL CANVAS", color = Color(0xFFFBBF24), fontSize = 10.sp)
                 }
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    FilterChip(
+                        selected = !isErasing,
+                        onClick = { isErasing = false },
+                        label = { Text("✎  Draw") }
+                    )
+                    FilterChip(
+                        selected = isErasing,
+                        onClick = { isErasing = true },
+                        label = { Text("⌫  Eraser") }
+                    )
+                    Spacer(Modifier.weight(1f))
+                    Text("${pixels.size} pixels", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                }
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     palette.forEach { color ->
                         Box(
                             Modifier.size(34.dp).background(color, CircleShape)
-                                .then(if (selectedColor == color) Modifier.border(3.dp, Color.White, CircleShape) else Modifier)
-                                .pointerInput(color) { detectTapGestures { selectedColor = color } }
+                                .then(if (selectedColor == color && !isErasing) Modifier.border(3.dp, Color.White, CircleShape) else Modifier)
+                                .pointerInput(color) { detectTapGestures { selectedColor = color; isErasing = false } }
                         )
                     }
                 }
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("${pixels.size} demo pixels", color = Color(0xFF94A3B8), fontSize = 11.sp, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { pixels = emptyList() }) { Text("Clear local canvas") }
+                    Text("Tap a pixel to remove it in Eraser mode", color = Color(0xFF64748B), fontSize = 10.sp, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { pixels = emptyList() }) { Text("Clear all") }
                 }
             }
         }
