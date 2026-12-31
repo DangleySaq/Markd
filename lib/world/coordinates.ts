@@ -78,8 +78,9 @@ export function fromChunkAddress(
 export function chunkOrigin(chunkX: number, chunkY: number): WorldPoint {
   assertWorldCoordinate(chunkX, "chunkX");
   assertWorldCoordinate(chunkY, "chunkY");
-  return {
-    x: chunkX * CHUNK_SIZE,
-    y: chunkY * CHUNK_SIZE,
-  };
+  const x = chunkX * CHUNK_SIZE;
+  const y = chunkY * CHUNK_SIZE;
+  assertWorldCoordinate(x, "chunk origin x");
+  assertWorldCoordinate(y, "chunk origin y");
+  return { x, y };
 }
