@@ -1,0 +1,10 @@
+project_id = "pfpsurvkpjplzxtictfx"
+
+[functions.place-pixel]
+verify_jwt = true
+
+[functions.get-chunk]
+verify_jwt = true
+
+[functions.get-changes]
+verify_jwt = true
