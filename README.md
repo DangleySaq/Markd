@@ -38,6 +38,12 @@ The shared coordinate helpers, versioned API contracts, sparse chunk codec and p
 - Rate limits, bot detection and auditable claim events are required before rewards go live.
 - Platform identity linking must be verified server-side.
 
+## Environment
+
+Copy `.env.example` to `.env.local` and fill in the public URL and publishable key from the dedicated Markd Supabase project. Never place a Supabase secret/service-role key in a `NEXT_PUBLIC_` variable or browser code.
+
+The initial database migrations have been applied to the dedicated Markd project. Pixel placement is not yet wired to a live API; client writes remain disabled until the authenticated server-side placement endpoint is implemented.
+
 ## Development
 
 ```bash
