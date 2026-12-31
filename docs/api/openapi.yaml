@@ -6,8 +6,8 @@ info:
     Platform-neutral API contract for the Markd web, Android and Roblox clients.
     The server is authoritative for identity, placements, cooldowns and rewards.
 servers:
-  - url: https://api.markd.world/v1
-    description: Planned production API host
+  - url: https://pfpsurvkpjplzxtictfx.supabase.co/functions/v1
+    description: Current Markd Supabase Edge Functions endpoint
 security:
   - bearerAuth: []
 paths:
@@ -51,12 +51,11 @@ paths:
                 $ref: "#/components/schemas/ChunkSnapshot"
         "400":
           $ref: "#/components/responses/ApiError"
-  /worlds/{worldId}/pixels:
+  /place-pixel:
     post:
       operationId: placePixel
-      summary: Request a pixel placement
+      summary: Place a pixel in the shared world
       parameters:
-        - $ref: "#/components/parameters/WorldId"
         - name: Idempotency-Key
           in: header
           required: true
@@ -68,17 +67,17 @@ paths:
             schema:
               $ref: "#/components/schemas/PixelPlacement"
       responses:
-        "201":
-          description: Placement accepted by the authoritative server
+        "200":
+          description: Pixel placement accepted or safely replayed
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/PlacementResult"
+        "400":
+          $ref: "#/components/responses/ApiError"
         "401":
           $ref: "#/components/responses/ApiError"
-        "409":
-          $ref: "#/components/responses/ApiError"
-        "429":
+        "500":
           $ref: "#/components/responses/ApiError"
   /worlds/{worldId}/changes:
     get:
@@ -187,15 +186,20 @@ components:
         color: { type: string, pattern: "^#[0-9a-fA-F]{6}$" }
     PlacementResult:
       type: object
-      required: [accepted, world, x, y, color, chunkRevision, placedAt]
+      required: [ok, world, x, y, color, chunk, revision]
       properties:
-        accepted: { type: boolean, const: true }
+        ok: { type: boolean, const: true }
         world: { type: string, enum: [controlled, anarchy] }
         x: { type: integer }
         y: { type: integer }
         color: { type: string, pattern: "^#[0-9a-fA-F]{6}$" }
-        chunkRevision: { type: integer, minimum: 0 }
-        placedAt: { type: string, format: date-time }
+        chunk:
+          type: object
+          required: [x, y]
+          properties:
+            x: { type: integer }
+            y: { type: integer }
+        revision: { type: integer, minimum: 1 }
     WorldChange:
       allOf:
         - $ref: "#/components/schemas/PlacementResult"
