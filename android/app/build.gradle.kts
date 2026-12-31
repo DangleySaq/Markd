@@ -10,8 +10,8 @@ android {
         applicationId = "com.markd.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = (System.getenv("MARKD_VERSION_CODE") ?: "1").toInt()
-        versionName = "0.1.${System.getenv("MARKD_VERSION_CODE") ?: "0"}"
+        versionCode = 1 + (System.getenv("MARKD_VERSION_CODE") ?: "1").toInt()
+        versionName = "0.1.${1 + (System.getenv("MARKD_VERSION_CODE") ?: "0").toInt()}"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
