@@ -77,6 +77,8 @@ private fun MarkdApp() {
                 }
             }
 
+            UpdateChecker()
+
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("WORLD", color = Color(0xFF64748B), fontSize = 10.sp)
                 Spacer(Modifier.width(8.dp))
