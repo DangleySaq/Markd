@@ -13,6 +13,26 @@ android {
         versionCode = 1 + (System.getenv("MARKD_VERSION_CODE") ?: "1").toInt()
         versionName = "0.1.${1 + (System.getenv("MARKD_VERSION_CODE") ?: "0").toInt()}"
     }
+    signingConfigs {
+        create("markdRelease") {
+            val keystorePath = System.getenv("MARKD_KEYSTORE_PATH")
+            if (!keystorePath.isNullOrBlank()) {
+                storeFile = file(keystorePath)
+                storePassword = System.getenv("MARKD_STORE_PASSWORD")
+                keyAlias = System.getenv("MARKD_KEY_ALIAS") ?: "markd"
+                keyPassword = System.getenv("MARKD_KEY_PASSWORD")
+            }
+        }
+    }
+    buildTypes {
+        getByName("debug") {
+            // CI signs every distributable APK with the same permanent key so Android
+            // can update an existing installation instead of treating it as a new app.
+            if (!System.getenv("MARKD_KEYSTORE_PATH").isNullOrBlank()) {
+                signingConfig = signingConfigs.getByName("markdRelease")
+            }
+        }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
