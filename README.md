@@ -49,5 +49,6 @@ The initial database migrations have been applied to the dedicated Markd project
 ```bash
 npm install
 npm run dev
+npm test
 npm run build
 ```
