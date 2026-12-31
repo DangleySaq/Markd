@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Activity, ArrowDownLeft, ChevronDown, CircleHelp, Crown, Eye, Flame, Grid2X2, Minus, MousePointer2, Plus, RotateCcw, Shield, Sparkles, Swords, Users, X } from "lucide-react";
+import { Activity, ArrowDownLeft, CircleHelp, Crown, Eye, Flame, Grid2X2, Minus, MousePointer2, Plus, RotateCcw, Shield, Sparkles, Swords, Users, X } from "lucide-react";
 
 type Mode = "controlled" | "anarchy";
 type Point = { x: number; y: number; color: string };
@@ -20,6 +20,7 @@ export default function Home() {
   const [showWarning, setShowWarning] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const [cursorCoord, setCursorCoord] = useState({ x: 0, y: 0 });
   const [online] = useState(1);
   const pointer = useRef({ x: 0, y: 0, down: false, panning: false, lastX: 0, lastY: 0 });
 
@@ -41,8 +42,10 @@ export default function Home() {
     const cell = 16 * zoom;
     const startX = ((offset.x % cell) + cell) % cell;
     const startY = ((offset.y % cell) + cell) % cell;
-    ctx.strokeStyle = "rgba(255,255,255,.055)";
-    ctx.lineWidth = 1;
+    const gridStrength = Math.max(0, Math.min(1, (cell - 5) / 19));
+    const gridAlpha = cell < 5 ? 0 : 0.025 + gridStrength * 0.095;
+    ctx.strokeStyle = `rgba(220,228,245,${gridAlpha})`;
+    ctx.lineWidth = cell > 22 ? 1.15 : 1;
     if (cell >= 5) {
       for (let x = startX; x < rect.width; x += cell) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, rect.height); ctx.stroke(); }
       for (let y = startY; y < rect.height; y += cell) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(rect.width, y); ctx.stroke(); }
@@ -84,6 +87,8 @@ export default function Home() {
     });
   }
   function onPointerMove(e: React.PointerEvent<HTMLCanvasElement>) {
+    const hovered = pointFromEvent(e);
+    setCursorCoord(hovered);
     if (!pointer.current.down) return;
     if (pointer.current.panning) {
       setOffset(v => ({ x: v.x + e.clientX - pointer.current.lastX, y: v.y + e.clientY - pointer.current.lastY }));
@@ -93,14 +98,23 @@ export default function Home() {
   function onPointerUp() { pointer.current.down = false; pointer.current.panning = false; setDragging(false); }
   function onWheel(e: React.WheelEvent<HTMLCanvasElement>) {
     if (!e.ctrlKey && !e.metaKey) { setOffset(v => ({ x: v.x - e.deltaX, y: v.y - e.deltaY })); return; }
-    e.preventDefault(); setZoom(v => Math.max(.45, Math.min(3, v * (e.deltaY < 0 ? 1.12 : .89))));
+    e.preventDefault();
+    const rect = e.currentTarget.getBoundingClientRect();
+    const anchorX = e.clientX - rect.left - rect.width / 2;
+    const anchorY = e.clientY - rect.top - rect.height / 2;
+    const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
+    setZoom(current => {
+      const next = Math.max(.3, Math.min(8, current * factor));
+      const scale = next / current;
+      setOffset(offset => ({ x: anchorX - (anchorX - offset.x) * scale, y: anchorY - (anchorY - offset.y) * scale }));
+      return next;
+    });
   }
   function changeMode(next: Mode) {
     if (next === "anarchy" && mode !== "anarchy") { setShowWarning(true); return; }
     setMode(next);
   }
   function enterAnarchy() { setMode("anarchy"); setShowWarning(false); }
-  function leaveAnarchy() { setMode("controlled"); }
   return (
     <main className="app-shell">
       <header className="topbar">
@@ -115,7 +129,7 @@ export default function Home() {
       <section className="canvas-stage" ref={wrapRef}>
         <canvas ref={canvasRef} className={dragging ? "world-canvas grabbing" : "world-canvas"} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp} onContextMenu={e => e.preventDefault()} onWheel={onWheel}/>
         <div className="stage-vignette"/>
-        <div className="coordinates"><span className="live-dot"/> LIVE WORLD <b>·</b> X: 0, Y: 0</div>
+        <div className="coordinates"><span className="live-dot"/> LIVE WORLD <b>·</b> X: {cursorCoord.x}, Y: {cursorCoord.y}</div>
         <div className="world-title"><span className="eyebrow">{mode === "controlled" ? "THE COLLABORATIVE WORLD" : "NO RULES. NO OWNERS."}</span><h1>{mode === "controlled" ? "Make your mark." : "Leave it all behind."}</h1><p>{mode === "controlled" ? "A little pixel. A little piece of the internet." : "Anything goes. Nothing is yours for long."}</p></div>
         <div className="tool-palette">
           <div className="tool-row"><button className={tool === "draw" ? "tool active-tool" : "tool"} onClick={() => setTool("draw")} title="Draw"><MousePointer2 size={17}/></button><button className={tool === "erase" ? "tool active-tool" : "tool"} onClick={() => setTool("erase")} title="Erase"><X size={17}/></button><span className="tool-divider"/><button className="tool" onClick={() => setZoom(v => Math.min(3,v*1.2))} title="Zoom in"><Plus size={17}/></button><button className="tool" onClick={() => setZoom(v => Math.max(.45,v/1.2))} title="Zoom out"><Minus size={17}/></button><button className="tool" onClick={() => {setZoom(1);setOffset({x:0,y:0});}} title="Reset view"><RotateCcw size={16}/></button></div>
@@ -128,8 +142,8 @@ export default function Home() {
       </section>
       <footer className="bottombar"><div className="footer-left"><span className="footer-logo">m.</span><span>One canvas. Infinite possibilities.</span></div><div className="footer-links"><button onClick={() => setShowHelp(true)}>How it works</button><span>·</span><button onClick={() => setShowHelp(true)}>Lucky Pixels <Sparkles size={12}/></button><span>·</span><button onClick={() => setShowHelp(true)}>Blueprints <Eye size={12}/></button></div><div className="footer-right"><Activity size={14}/> <span>EARLY ACCESS PREVIEW</span></div></footer>
 
-      {showWarning && <div className="modal-backdrop"><div className="modal"><button className="modal-close" onClick={() => setShowWarning(false)}><X size={18}/></button><div className="modal-symbol danger-symbol"><Flame size={22}/></div><span className="eyebrow">YOU'VE BEEN WARNED</span><h2>Enter the chaos?</h2><p>Anarchy is the wild side of Markd. Anyone can overwrite, erase or destroy what you've made. There are no protected artworks and no undo button for other people's changes.</p><div className="modal-note">Lucky Pixel discoveries still count across both worlds. Essential anti-bot and reward security remain active.</div><div className="modal-actions"><button className="button-secondary" onClick={() => setShowWarning(false)}>Stay here</button><button className="button-danger" onClick={enterAnarchy}>I'm going in <ArrowDownLeft size={16}/></button></div></div></div>}
-      {showHelp && <div className="modal-backdrop"><div className="modal help-modal"><button className="modal-close" onClick={() => setShowHelp(false)}><X size={18}/></button><span className="eyebrow">WELCOME TO MARKD</span><h2>One world. Made by everyone.</h2><p>Place pixels, explore the infinite canvas and leave something behind. This early preview currently runs locally in your browser. Shared persistence, accounts, realtime collaboration and verified Lucky Pixel rewards are the next build milestones.</p><div className="help-grid"><div><Shield size={18}/><b>Controlled</b><small>Build together with basic protections.</small></div><div><Swords size={18}/><b>Anarchy</b><small>Anything can be changed by anyone.</small></div><div><Sparkles size={18}/><b>Lucky Pixels</b><small>Rare global discoveries, verified server-side.</small></div><div><Eye size={18}/><b>Blueprints</b><small>Follow an image guide, one pixel at a time.</small></div></div><button className="button-primary" onClick={() => setShowHelp(false)}>Let's make something</button></div></div>}
+      {showWarning && <div className="modal-backdrop"><div className="modal"><button className="modal-close" onClick={() => setShowWarning(false)}><X size={18}/></button><div className="modal-symbol danger-symbol"><Flame size={22}/></div><span className="eyebrow">YOU'VE BEEN WARNED</span><h2>Enter the chaos?</h2><p>Anarchy is the wild side of Markd. Anyone can overwrite, erase or destroy what you've made. There are no protected artworks and no undo button for other people&apos;s changes.</p><div className="modal-note">Lucky Pixel discoveries still count across both worlds. Essential anti-bot and reward security remain active.</div><div className="modal-actions"><button className="button-secondary" onClick={() => setShowWarning(false)}>Stay here</button><button className="button-danger" onClick={enterAnarchy}>I&apos;m going in <ArrowDownLeft size={16}/></button></div></div></div>}
+      {showHelp && <div className="modal-backdrop"><div className="modal help-modal"><button className="modal-close" onClick={() => setShowHelp(false)}><X size={18}/></button><span className="eyebrow">WELCOME TO MARKD</span><h2>One world. Made by everyone.</h2><p>Place pixels, explore the infinite canvas and leave something behind. This early preview currently runs locally in your browser. Shared persistence, accounts, realtime collaboration and verified Lucky Pixel rewards are the next build milestones.</p><div className="help-grid"><div><Shield size={18}/><b>Controlled</b><small>Build together with basic protections.</small></div><div><Swords size={18}/><b>Anarchy</b><small>Anything can be changed by anyone.</small></div><div><Sparkles size={18}/><b>Lucky Pixels</b><small>Rare global discoveries, verified server-side.</small></div><div><Eye size={18}/><b>Blueprints</b><small>Follow an image guide, one pixel at a time.</small></div></div><button className="button-primary" onClick={() => setShowHelp(false)}>Let&apos;s make something</button></div></div>}
     </main>
   );
 }
