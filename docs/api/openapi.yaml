@@ -28,12 +28,15 @@ paths:
                     type: array
                     items:
                       $ref: "#/components/schemas/World"
-  /worlds/{worldId}/chunks:
+  /get-chunk:
     get:
       operationId: getChunk
       summary: Fetch one sparse chunk snapshot
       parameters:
-        - $ref: "#/components/parameters/WorldId"
+        - name: world
+          in: query
+          required: true
+          schema: { type: string, enum: [controlled, anarchy] }
         - name: x
           in: query
           required: true
@@ -50,6 +53,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/ChunkSnapshot"
         "400":
+          $ref: "#/components/responses/ApiError"
+        "500":
           $ref: "#/components/responses/ApiError"
   /place-pixel:
     post:
