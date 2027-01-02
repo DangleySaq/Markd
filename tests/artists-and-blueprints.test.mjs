@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { advanceCivilisation, createCivilisation } from "../lib/world/civilisation.ts";
 import { BLUEPRINTS } from "../lib/world/blueprints.ts";
 
-test("artists begin with no artwork and six independent learning profiles",()=>{
+test("artists begin with no artwork and four independent learning profiles",()=>{
  const state=createCivilisation();
- assert.equal(state.agents.length,6);
+ assert.equal(state.agents.length,4);
  assert.equal(state.pixels.length,0);
  assert.notEqual(state.agents[0].memory,state.agents[1].memory);
 });
@@ -57,8 +57,8 @@ test("long-running art sessions stay bounded and deterministic",()=>{
 
 test("artists keep separate palettes and independent learning memories",()=>{
  const state=createCivilisation();
- assert.equal(new Set(state.agents.map(agent=>agent.id)).size,6);
- assert.equal(new Set(state.agents.map(agent=>agent.homeX+":"+agent.homeY)).size,6);
+ assert.equal(new Set(state.agents.map(agent=>agent.id)).size,4);
+ assert.equal(new Set(state.agents.map(agent=>agent.homeX+":"+agent.homeY)).size,4);
  assert.notEqual(state.agents[0].memory,state.agents[1].memory);
 });
 
@@ -74,8 +74,8 @@ test("artists explore layered story scenes and correct duplicate or stray marks"
 
 test("artists have six distinct, stable visual identities",()=>{
  const state=createCivilisation();
- assert.deepEqual(state.agents.map(agent=>agent.style),["organic","geometric","dreamlike","bold","ornate","minimal"]);
- assert.equal(new Set(state.agents.map(agent=>agent.style)).size,6);
+ assert.deepEqual(state.agents.map(agent=>agent.style),["organic","geometric","dreamlike","bold"]);
+ assert.equal(new Set(state.agents.map(agent=>agent.style)).size,4);
 });
 
 test("older saved artist profiles without a style can keep drawing",()=>{
@@ -87,7 +87,7 @@ test("older saved artist profiles without a style can keep drawing",()=>{
 
 test("artists work in separate studio zones and move to fresh pads",()=>{
  let state=createCivilisation();
- assert.equal(state.layoutVersion,3);
+ assert.equal(state.layoutVersion,5);
  assert.ok(Math.abs(state.agents[0].homeX-state.agents[1].homeX)>=180);
  assert.ok(Math.abs(state.agents[0].homeY-state.agents[3].homeY)>=160);
  const first=state.agents[0];
