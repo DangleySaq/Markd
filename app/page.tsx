@@ -517,6 +517,31 @@ export default function Home() {
     botTick.current = 0;
   }
 
+  function exportCivilisationArtwork() {
+    const artwork = civilisation.current.pixels;
+    if (!artwork.length) return;
+    const minX = Math.min(...artwork.map(pixel => pixel.x));
+    const minY = Math.min(...artwork.map(pixel => pixel.y));
+    const maxX = Math.max(...artwork.map(pixel => pixel.x));
+    const maxY = Math.max(...artwork.map(pixel => pixel.y));
+    const scale = 8, padding = 3;
+    const canvas = document.createElement("canvas");
+    canvas.width = (maxX - minX + 1 + padding * 2) * scale;
+    canvas.height = (maxY - minY + 1 + padding * 2) * scale;
+    const context = canvas.getContext("2d");
+    if (!context) return;
+    context.fillStyle = "#101116";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    for (const pixel of artwork) {
+      context.fillStyle = pixel.color;
+      context.fillRect((pixel.x - minX + padding) * scale, (pixel.y - minY + padding) * scale, scale, scale);
+    }
+    const link = document.createElement("a");
+    link.download = "markd-civilisation-" + new Date().toISOString().slice(0, 10) + ".png";
+    link.href = canvas.toDataURL("image/png");
+    link.click();
+  }
+
   function resetCivilisation() {
     civilisation.current = createCivilisation();
     setBotPixels([]);
@@ -601,9 +626,9 @@ export default function Home() {
         {civilisationMode && showCivilisationPanel && <aside className="bot-lab-panel civilisation-panel">
           <div className="bot-lab-heading"><span><Bot size={16}/> THE LITTLE ART STUDIO</span><button onClick={() => setShowCivilisationPanel(false)} aria-label="Hide artist studio"><X size={15}/></button></div>
           <p>They just draw. They learn individual motifs, combine them into layered little scenes, and clean up duplicate or stray marks as they draw. Every pixel stays in this private art world.</p>
-          <div className="bot-roster">{civilisation.current.agents.map(agent => <span key={agent.id}><i className="bot-dot" style={{background:["#c7f36b","#3985f6","#e65baf","#ffb34d","#55c7ad","#e7e8ef"][agent.id]}}/>{agent.name} · Lv {agent.skill} · {agent.activeMotif ?? "observing"}</span>)}</div>
-          <div className="civilisation-stats"><b>Era {Math.floor(civilisationTick/120)+1}</b><b>{civilisationTick.toLocaleString()} turns</b><b>{civilisation.current.agents.reduce((sum,a)=>sum+a.discoveries,0)} discoveries</b></div>
-          <div className="bot-actions"><button onClick={() => setCivilisationRunning(v => !v)}>{civilisationRunning ? <Pause size={14}/> : <Play size={14}/>} {civilisationRunning ? "Pause drawing" : "Resume drawing"}</button><button onClick={resetCivilisation}><Trash2 size={14}/> Reset world</button></div>
+          <div className="bot-roster">{civilisation.current.agents.map(agent => <span key={agent.id}><i className="bot-dot" style={{background:["#c7f36b","#3985f6","#e65baf","#ffb34d","#55c7ad","#e7e8ef"][agent.id]}}/>{agent.name} · {agent.style} · Lv {agent.skill} · {agent.activeMotif ?? "observing"}</span>)}</div>
+          <div className="civilisation-stats"><b>Era {Math.floor(civilisationTick/120)+1}</b><b>{civilisationTick.toLocaleString()} turns</b><b>{civilisation.current.agents.reduce((sum,a)=>sum+a.discoveries,0)} discoveries</b><b>{civilisation.current.agents.reduce((sum,a)=>sum+a.completed,0)} studies</b></div>
+          <div className="bot-actions"><button onClick={() => setCivilisationRunning(v => !v)}>{civilisationRunning ? <Pause size={14}/> : <Play size={14}/>} {civilisationRunning ? "Pause drawing" : "Resume drawing"}</button><button onClick={exportCivilisationArtwork} disabled={!civilisation.current.pixels.length}><ArrowDownLeft size={14}/> Export PNG</button><button onClick={resetCivilisation}><Trash2 size={14}/> Reset</button></div>
           <div className="artist-speed" aria-label="Drawing speed">Speed {([1,2,4] as const).map(speed => <button key={speed} className={civilisationSpeed === speed ? "selected" : ""} onClick={() => setCivilisationSpeed(speed)}>{speed}×</button>)}</div>
           <small>Autonomous pixel artists · saved on this device · private from the shared canvas</small>
         </aside>}
