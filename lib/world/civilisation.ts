@@ -205,5 +205,5 @@ export function advanceCivilisation(state: CivState): CivState {
     return agent;
   });
   const all = Array.from(pixels.values());
-  return { tick, layoutVersion: 2, pixels: all, agents, learned };
+  return { tick, layoutVersion: 2, pixels: all.length > 12000 ? all.slice(-12000) : all, agents, learned };
 }
