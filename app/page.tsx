@@ -401,7 +401,7 @@ export default function Home() {
       pointer.current.lastY = e.clientY;
       return;
     }
-    if (e.pointerType === "mouse" && e.buttons === 1 && tool === "draw") {
+    if ((e.pointerType !== "mouse" || e.buttons === 1) && tool === "draw") {
       const point = pointAt(e.clientX, e.clientY);
       const key = point.x + ":" + point.y;
       if (key !== lastPainted.current) {
@@ -418,7 +418,9 @@ export default function Home() {
       const remaining = Array.from(pointerPositions.current.values())[0];
       pointer.current.lastX = remaining.x;
       pointer.current.lastY = remaining.y;
-      pointer.current.panning = false;
+      // After a pinch, keep the remaining finger in navigation mode until it lifts.
+      pointer.current.panning = true;
+      setDragging(true);
     } else {
       pointer.current.down = false;
       pointer.current.panning = false;
@@ -510,6 +512,10 @@ export default function Home() {
     setCivilisationRunning(true);
     setShowCivilisationPanel(true);
     setShowBotLab(false);
+    setShowBlueprints(false);
+    setBotRunning(false);
+    botMap.current.clear();
+    botTick.current = 0;
   }
 
   function resetCivilisation() {
