@@ -511,7 +511,9 @@ export default function Home() {
       const saved = localStorage.getItem("markd-civilisation-v1");
       if (saved) {
         const parsed = JSON.parse(saved) as CivState;
-        if (parsed.layoutVersion === 6 && Number.isSafeInteger(parsed.tick) && Array.isArray(parsed.pixels) && Array.isArray(parsed.agents) && parsed.agents.length === 4 && parsed.agents.every(agent => Number.isSafeInteger(agent.drawStep) && !!agent.memory && Array.isArray(agent.stroke) && Number.isSafeInteger(agent.strokeIndex))) civilisation.current = parsed;
+        if ((parsed.layoutVersion === 5 || parsed.layoutVersion === 6) && Number.isSafeInteger(parsed.tick) && Array.isArray(parsed.pixels) && Array.isArray(parsed.agents) && parsed.agents.length === 4 && parsed.agents.every(agent => Number.isSafeInteger(agent.drawStep) && !!agent.memory && Array.isArray(agent.stroke) && Number.isSafeInteger(agent.strokeIndex))) {
+          civilisation.current = { ...parsed, layoutVersion: 6, agents: parsed.agents.map((agent,index) => ({ ...agent, learningFocus: agent.learningFocus ?? (["experimentation","symmetry","composition","detail"] as const)[index], lessonsLearned: agent.lessonsLearned ?? 0 })) };
+        }
       }
     } catch { /* start fresh */ }
     setBotPixels(civilisation.current.pixels);
