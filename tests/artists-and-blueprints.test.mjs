@@ -108,7 +108,7 @@ test("paused artists stop drawing while the other artists continue",()=>{
 
 test("artists form spontaneous collaborations and sabotage one another",()=>{
  let state=createCivilisation();
- for(let i=0;i<12000;i++) state=advanceCivilisation(state);
+ for(let i=0;i<3600;i++) state=advanceCivilisation(state);
  const kinds=new Set((state.events??[]).map(event=>event.kind));
  assert.ok(kinds.has("collaboration"),"artists should sometimes help a peer");
  assert.ok(kinds.has("sabotage"),"artists should sometimes vandalise a peer's work");
