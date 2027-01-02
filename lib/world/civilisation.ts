@@ -175,6 +175,7 @@ export function createCivilisation(): CivState {
 export function advanceCivilisation(state: CivState): CivState {
   const tick = state.tick + 1, pixels = new Map(state.pixels.map(p => [p.x + ":" + p.y, p]));
   const learned = { ...state.learned };
+  const events = [...(state.events ?? [])];
   const agents = state.agents.map(previous => {
     const agent = { ...previous, memory: { ...previous.memory }, stroke: [...(previous.stroke ?? [])] };
     if (agent.paused) return agent;
@@ -200,6 +201,7 @@ export function advanceCivilisation(state: CivState): CivState {
             for (const extra of additions) pixels.set(extra.x + ":" + extra.y, { ...extra, artistId: agent.id });
             agent.socialAction = "collaborated";
             agent.socialTarget = peer.id;
+            events.push({ id: tick * 10 + agent.id, tick, artistId: agent.id, targetId: peer.id, kind: "collaboration", text: agent.name + " joined " + peer.name + " and added to their artwork." });
           } else {
             let removed = 0;
             for (const [key, point] of pixels) {
@@ -209,6 +211,7 @@ export function advanceCivilisation(state: CivState): CivState {
             }
             agent.socialAction = "sabotaged";
             agent.socialTarget = peer.id;
+            events.push({ id: tick * 10 + agent.id, tick, artistId: agent.id, targetId: peer.id, kind: "sabotage", text: agent.name + " vandalised " + peer.name + "'s latest study (" + removed + " pixels erased)." });
           }
         } else {
           agent.socialAction = "observed";
@@ -235,5 +238,5 @@ export function advanceCivilisation(state: CivState): CivState {
     return agent;
   });
   const all = Array.from(pixels.values());
-  return { tick, layoutVersion: 4, pixels: all.length > 12000 ? all.slice(-12000) : all, agents, learned, events: state.events ?? [] };
+  return { tick, layoutVersion: 4, pixels: all.length > 12000 ? all.slice(-12000) : all, agents, learned, events: events.slice(-40) };
 }
