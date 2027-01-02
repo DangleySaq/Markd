@@ -34,8 +34,9 @@ const ellipse = (cx: number, cy: number, rx: number, ry: number, n: number, colo
 };
 function makeMotif(motif: Motif, agent: CivAgent): CivPixel[] {
   const x = agent.homeX, y = agent.homeY, [ink, shade, light, accent] = palettes[agent.id];
-  const level = agent.skill, phase = agent.completed, variation = hash(agent.id * 97 + phase * 13 + agent.style.charCodeAt(0) * 7);
-  const detail = Math.min(5, Math.floor(level / 2) + (agent.style === "ornate" ? 1 : 0));
+  const style = agent.style ?? styles[agent.id] ?? "organic";
+  const level = agent.skill, phase = agent.completed, variation = hash(agent.id * 97 + phase * 13 + style.charCodeAt(0) * 7);
+  const detail = Math.min(5, Math.floor(level / 2) + (style === "ornate" ? 1 : 0));
   if (motif === "face") {
     const radius = 11 + Math.round(variation * 3);
     const out = [...ellipse(x, y, radius, radius + 1, 64, ink),
