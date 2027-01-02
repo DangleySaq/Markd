@@ -1,12 +1,14 @@
 export type CivPixel = { x: number; y: number; color: string; artistId?: number };
 export type Motif = "face" | "flower" | "heart" | "landscape" | "spiral" | "story";
 export type ArtistStyle = "geometric" | "organic" | "minimal" | "ornate" | "dreamlike" | "bold";
+export type LearningFocus = "composition" | "symmetry" | "detail" | "colour" | "experimentation";
 export type CivAgent = {
   id: number; name: string; style: ArtistStyle; homeX: number; homeY: number; skill: number; paused?: boolean;
   population: number; discoveries: number; drawStep: number;
   memory: Record<Motif, number>; activeMotif: Motif | null;
   strokeIndex: number; stroke: CivPixel[]; completed: number; bestReward: number; corrections?: number;
   socialAction?: "collaborated" | "sabotaged" | "observed" | null; socialTarget?: number | null;
+  learningFocus?: LearningFocus; lessonsLearned?: number;
 };
 export type CivEvent = { id: number; tick: number; artistId: number; targetId: number; kind: "collaboration" | "sabotage"; text: string };
 export type CivState = { tick: number; layoutVersion?: number; pixels: CivPixel[]; agents: CivAgent[]; learned: Record<string, number>; events?: CivEvent[] };
@@ -131,7 +133,9 @@ function evaluate(motif: Motif, stroke: CivPixel[], agent: CivAgent): number {
   const symmetry = symmetryHits / stroke.length, balance = 1 - Math.min(1, Math.abs(w - h) / Math.max(w, h));
   const detailBonus = Math.min(.12, new Set(stroke.map(p => p.color)).size * .025);
   const shapeBias = motif === "landscape" || motif === "spiral" || motif === "story" ? .04 : .08;
-  return Math.max(.05, Math.min(1, .38 + density * .16 + symmetry * .12 + balance * .08 + novelty * .12 + detailBonus + shapeBias));
+  const focus = agent.learningFocus ?? "experimentation";
+  const coachedBonus = focus === "composition" ? balance * .09 : focus === "symmetry" ? symmetry * .10 : focus === "detail" ? detailBonus * 1.8 : focus === "colour" ? Math.min(.16, new Set(stroke.map(p => p.color)).size * .035) : novelty * .1;
+  return Math.max(.05, Math.min(1, .34 + density * .14 + symmetry * .10 + balance * .08 + novelty * .10 + detailBonus + shapeBias + coachedBonus));
 }
 function refineStroke(stroke: CivPixel[], agent: CivAgent): { pixels: CivPixel[]; corrections: number } {
   // Remove duplicate coordinates and stray marks outside the artist's working frame.
@@ -159,14 +163,31 @@ function refineStroke(stroke: CivPixel[], agent: CivAgent): { pixels: CivPixel[]
   return { pixels, corrections };
 }
 function chooseMotif(agent: CivAgent): Motif {
-  // Occasionally explore a less familiar subject; otherwise revisit the most rewarding study.
-  if (agent.completed % 3 === 2) return motifs[(agent.completed * 2 + agent.id) % motifs.length];
-  return [...motifs].sort((a, b) => (agent.memory[b] ?? 1) - (agent.memory[a] ?? 1))[0];
+  // Each artist has a different curiosity profile; coaching changes what they prioritise.
+  const preferences: Record<ArtistStyle, Motif[]> = {
+    organic: ["flower", "landscape", "spiral", "story", "heart", "face"],
+    geometric: ["spiral", "face", "landscape", "heart", "story", "flower"],
+    dreamlike: ["story", "spiral", "flower", "heart", "landscape", "face"],
+    bold: ["heart", "face", "landscape", "flower", "spiral", "story"],
+    minimal: ["face", "heart", "spiral", "flower", "landscape", "story"],
+    ornate: ["flower", "story", "face", "landscape", "heart", "spiral"],
+  };
+  const focus = agent.learningFocus ?? "experimentation";
+  const preference = preferences[agent.style ?? styles[agent.id]];
+  const focusMotifs: Record<LearningFocus, Motif[]> = {
+    composition: ["landscape", "story", "flower"], symmetry: ["face", "heart", "flower"],
+    detail: ["story", "flower", "face"], colour: ["spiral", "flower", "landscape"],
+    experimentation: [...motifs],
+  };
+  const scores = motifs.map(motif => ({ motif, score: (agent.memory[motif] ?? 1) + (5 - preference.indexOf(motif)) * .055 + (focusMotifs[focus].includes(motif) ? .18 : 0) + hash(agent.id * 29 + agent.completed * 17 + motifs.indexOf(motif)) * (focus === "experimentation" ? .22 : .07) }));
+  // Explore periodically rather than becoming trapped in a single high-scoring subject.
+  if (agent.completed > 0 && agent.completed % 4 === 3) return motifs[(agent.completed + agent.id * 2) % motifs.length];
+  return scores.sort((a, b) => b.score - a.score)[0].motif;
 }
 export function createCivilisation(): CivState {
-  return { tick: 0, layoutVersion: 5, pixels: [], events: [], agents: names.map((name, id) => ({
+  return { tick: 0, layoutVersion: 6, pixels: [], events: [], agents: names.map((name, id) => ({
     id, name, style: styles[id], homeX: (id % 2 === 0 ? -115 : 115), homeY: (Math.floor(id / 2) === 0 ? -105 : 105),
-    skill: 1, population: 1, discoveries: 0, drawStep: 0, memory: emptyMemory(),
+    skill: 1, population: 1, discoveries: 0, drawStep: 0, memory: emptyMemory(), learningFocus: (["experimentation","symmetry","composition","detail"] as LearningFocus[])[id], lessonsLearned: 0,
     activeMotif: null, strokeIndex: 0, stroke: [], completed: 0, bestReward: 0,
   })), learned: { face: 0, flower: 0, heart: 0, landscape: 0, spiral: 0, story: 0 } };
 }
@@ -236,5 +257,5 @@ export function advanceCivilisation(state: CivState): CivState {
     return agent;
   });
   const all = Array.from(pixels.values());
-  return { tick, layoutVersion: 5, pixels: all.length > 12000 ? all.slice(-12000) : all, agents, learned, events: events.slice(-40) };
+  return { tick, layoutVersion: 6, pixels: all.length > 12000 ? all.slice(-12000) : all, agents, learned, events: events.slice(-40) };
 }
