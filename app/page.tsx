@@ -477,7 +477,7 @@ export default function Home() {
         <div className="tool-palette">
           <div className="tool-row">
             <button className={tool === "draw" ? "tool active-tool" : "tool"} onClick={() => setTool("draw")} title="Draw" aria-label="Draw"><MousePointer2 size={17}/></button>
-            <button className={tool === "erase" ? "tool active-tool" : "tool"} onClick={() => setTool("erase")} title="Erase" aria-label="Erase"><X size={17}/></button>
+            <button className="tool tool-disabled" disabled title="Shared erasing is coming soon" aria-label="Erase, coming soon"><X size={17}/></button>
             <button className={tool === "pan" ? "tool active-tool" : "tool"} onClick={() => setTool("pan")} title="Pan canvas" aria-label="Pan canvas"><Move size={17}/></button>
             <span className="tool-divider"/>
             <button className="tool" onClick={() => zoomAt(zoom * 1.2)} title="Zoom in" aria-label="Zoom in"><Plus size={17}/></button>
