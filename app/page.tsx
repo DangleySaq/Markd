@@ -50,8 +50,7 @@ export default function Home() {
   }, [zoom, offset]);
 
   const putLocal = useCallback((point: Point) => {
-    const key = point.x + ":" + point.y;
-    pixelsRef.current.set(key, point);
+    pixelsRef.current.set(point.x + ":" + point.y, point);
     setPixels(Array.from(pixelsRef.current.values()));
     setPixelCount(pixelsRef.current.size);
   }, []);
