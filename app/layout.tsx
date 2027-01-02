@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Markd — The internet's shared canvas",
-  description: "One infinite canvas. Two worlds. Leave your mark.",
+  title: "MARKD — Artificial Life Experiment",
+  description: "Four autonomous pixel artists. One evolving world. An experiment in artificial creativity.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
