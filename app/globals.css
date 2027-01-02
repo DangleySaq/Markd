@@ -69,3 +69,10 @@
 @media(prefers-reduced-motion:reduce){.spin{animation:none}}
 
 .tool:disabled,.tool.tool-disabled{opacity:.35;cursor:not-allowed;filter:grayscale(1)}.tool:disabled:hover{background:transparent;color:#989ba5}
+
+/* Autonomous civilisation mode */
+.civilisation-panel{border-color:#8ba95a88}
+.civilisation-panel .bot-lab-heading{color:#d9f5a1}
+.civilisation-stats{display:flex;flex-wrap:wrap;gap:7px;margin:4px 0 12px}
+.civilisation-stats b{padding:7px 8px;border-radius:7px;background:#272d25;color:#d9e8c3;font:9px var(--mono)}
+@media(max-width:700px){.civilisation-panel{top:54px;right:8px;width:min(310px,calc(100% - 16px));max-height:calc(100% - 115px);overflow:auto}}
