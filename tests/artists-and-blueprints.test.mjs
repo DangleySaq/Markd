@@ -87,14 +87,14 @@ test("older saved artist profiles without a style can keep drawing",()=>{
 
 test("artists work in separate studio zones and move to fresh pads",()=>{
  let state=createCivilisation();
- assert.equal(state.layoutVersion,2);
+ assert.equal(state.layoutVersion,3);
  assert.ok(Math.abs(state.agents[0].homeX-state.agents[1].homeX)>=180);
  assert.ok(Math.abs(state.agents[0].homeY-state.agents[3].homeY)>=160);
  const first=state.agents[0];
  state=advanceCivilisation(state);
  for(let i=0;i<state.agents[0].stroke.length+1;i++) state=advanceCivilisation(state);
- assert.notEqual(state.agents[0].homeX,first.homeX);
- assert.notEqual(state.agents[0].homeY,first.homeY);
+ assert.equal(state.agents[0].homeX,first.homeX);
+ assert.ok(state.agents[0].homeY>first.homeY);
 });
 test("paused artists stop drawing while the other artists continue",()=>{
  let state=createCivilisation();
