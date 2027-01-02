@@ -25,9 +25,18 @@ See [docs/multiplatform-architecture.md](docs/multiplatform-architecture.md) for
 
 ## Current milestone
 
-The initial interface has a pan/zoom canvas, pixel placement, erasing, colour palette, world switching and the Anarchy warning. The current drawing prototype is local to the browser and is not yet shared or persisted.
+The web beta includes:
 
-The shared coordinate helpers, versioned API contracts, sparse chunk codec and placement validator are groundwork for the common world protocol. The initial database migrations are applied to the dedicated Markd Supabase project. An authenticated `place-pixel` Edge Function, public `get-chunk` and paginated `get-changes` Edge Functions, and an atomic server-side placement RPC are deployed. Chunk and change tables are published to Supabase Realtime. The web client is not yet connected to these endpoints; profile and full account flows remain to be implemented.
+- Infinite pan/zoom canvas with aligned pixel coordinates, mouse drawing, touch drawing, one-finger navigation, and two-finger pinch zoom.
+- Controlled and Anarchy worlds backed by Supabase chunk loading, realtime inserts, authenticated placement and server-side validation.
+- Six private autonomous pixel artists. Each artist has an independent palette, drawing zone and learning memory. Artists evaluate completed studies, adapt which motifs they revisit, and add detail as their skill rises.
+- Artist Studio controls for pause/resume, reset and 1×/2×/4× drawing speed. Artist progress is saved locally and continues when the studio panel is hidden.
+- Blueprint Studio with starter heart, smiley and rocket guides. Guides are visual overlays; users place the pixels themselves.
+- A local-only Bot Lab for testing canvas rendering without writing simulated pixels to the shared database.
+
+The artist simulation and blueprint guides are local to the browser. They do not write to the shared Supabase world. The artists use adaptive rule-based feedback, not a trained neural network. Shared erasing, Lucky Pixel rewards, and cross-device artist persistence are not enabled yet.
+
+Run `npm test` for the world, artist-learning and blueprint checks. Run `npm run build` for the production build.
 
 ## Security principles
 
