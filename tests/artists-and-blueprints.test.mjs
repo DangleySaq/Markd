@@ -113,3 +113,20 @@ test("social events are deterministic and part of the saved civilisation state",
  assert.deepEqual(a.events,b.events);
  assert.deepEqual(JSON.parse(JSON.stringify(a)).events,a.events);
 });
+
+test("artists can be coached in distinct learning disciplines",()=>{
+ let state=createCivilisation();
+ const focuses=["experimentation","symmetry","composition","detail"];
+ state.agents=state.agents.map((agent,index)=>({...agent,learningFocus:focuses[index] as any,lessonsLearned:1}));
+ for(let i=0;i<420;i++) state=advanceCivilisation(state);
+ assert.deepEqual(state.agents.map(agent=>agent.learningFocus),focuses);
+ assert.ok(state.agents.every(agent=>(agent.lessonsLearned??0)>=1));
+ assert.ok(state.agents.every(agent=>Object.values(agent.memory).some(weight=>weight!==1)));
+});
+test("coaching state survives save and reload",()=>{
+ let state=createCivilisation();
+ state.agents[0]={...state.agents[0],learningFocus:"colour",lessonsLearned:3};
+ const restored=JSON.parse(JSON.stringify(state));
+ assert.equal(restored.agents[0].learningFocus,"colour");
+ assert.equal(restored.agents[0].lessonsLearned,3);
+});
