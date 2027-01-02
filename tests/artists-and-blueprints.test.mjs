@@ -70,3 +70,17 @@ test("artists explore layered story scenes and correct duplicate or stray marks"
  assert.ok(state.agents.every(agent=>Number.isSafeInteger(agent.corrections??0)));
  assert.ok(state.pixels.every(pixel=>/^#[0-9a-f]{6}$/i.test(pixel.color)));
 });
+
+
+test("artists have six distinct, stable visual identities",()=>{
+ const state=createCivilisation();
+ assert.deepEqual(state.agents.map(agent=>agent.style),["organic","geometric","dreamlike","bold","ornate","minimal"]);
+ assert.equal(new Set(state.agents.map(agent=>agent.style)).size,6);
+});
+
+test("older saved artist profiles without a style can keep drawing",()=>{
+ let state=createCivilisation();
+ state.agents=state.agents.map(({style,...agent})=>agent);
+ for(let i=0;i<200;i++) state=advanceCivilisation(state);
+ assert.ok(state.pixels.length>0);
+});
