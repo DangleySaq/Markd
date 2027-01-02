@@ -69,7 +69,7 @@ export default function Home() {
       const tasks: Promise<ChunkResponse>[] = [];
       for (let cy = centerY - radiusY; cy <= centerY + radiusY; cy++) {
         for (let cx = centerX - radiusX; cx <= centerX + radiusX; cx++) {
-          const url = new URL("/functions/v1/get-chunk", process.env.NEXT_PUBLIC_SUPABASE_URL);
+          const url = new URL("/functions/v1/get-chunk", process.env.NEXT_PUBLIC_SUPABASE_URL!);
           url.searchParams.set("world", mode); url.searchParams.set("x", String(cx)); url.searchParams.set("y", String(cy));
           tasks.push(fetch(url, { headers: { apikey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "", Authorization: "Bearer " + (process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "") } }).then(async r => {
             if (!r.ok) throw new Error("Could not load a canvas section (" + r.status + ").");
