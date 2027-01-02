@@ -1,4 +1,4 @@
-import { CHUNK_SIZE } from "./coordinates";
+const CHUNK_SIZE = 256;
 
 export type CanvasView = Readonly<{ zoom: number; offsetX: number; offsetY: number }>;
 export type ViewportSize = Readonly<{ width: number; height: number }>;
