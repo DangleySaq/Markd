@@ -572,7 +572,7 @@ export default function Home() {
           onContextMenu={e => e.preventDefault()} onWheel={onWheel}/>
         <div className="stage-vignette"/>
         <div className="coordinates"><span className="live-dot"/> {worldBusy ? "SYNCING" : "LIVE WORLD"} <b>·</b> X: {cursorCoord.x}, Y: {cursorCoord.y}</div>
-        <div className="world-title"><span className="eyebrow">{civilisationMode ? "A WORLD THAT LEARNS TO DRAW" : mode === "controlled" ? "THE COLLABORATIVE WORLD" : "NO RULES. NO OWNERS."}</span><h1>{civilisationMode ? "Artists, evolving." : mode === "controlled" ? "Make your mark." : "Leave it all behind."}</h1><p>{civilisationMode ? "They start with a smiley. Give them time and see where their art takes them." : mode === "controlled" ? "A little pixel. A little piece of the internet." : "Anything goes. Nothing is yours for long."}</p></div>
+        <div className="world-title"><span className="eyebrow">{civilisationMode ? "A WORLD THAT LEARNS TO DRAW" : mode === "controlled" ? "THE COLLABORATIVE WORLD" : "NO RULES. NO OWNERS."}</span><h1>{civilisationMode ? "Artists, evolving." : mode === "controlled" ? "Make your mark." : "Leave it all behind."}</h1><p>{civilisationMode ? "They begin with simple studies, then learn to build tiny scenes with layers, light and detail." : mode === "controlled" ? "A little pixel. A little piece of the internet." : "Anything goes. Nothing is yours for long."}</p></div>
 
         <div className="tool-palette">
           <div className="tool-row">
@@ -600,7 +600,7 @@ export default function Home() {
         {civilisationMode && !showCivilisationPanel && <button className="bot-lab-toggle civilisation-reopen" onClick={() => setShowCivilisationPanel(true)}><Bot size={15}/> Artist studio</button>}
         {civilisationMode && showCivilisationPanel && <aside className="bot-lab-panel civilisation-panel">
           <div className="bot-lab-heading"><span><Bot size={16}/> THE LITTLE ART STUDIO</span><button onClick={() => setShowCivilisationPanel(false)} aria-label="Hide artist studio"><X size={15}/></button></div>
-          <p>They just draw. They start with simple marks and smiley faces, then gradually discover curves, portraits, shading and composition. Every pixel stays in this private art world.</p>
+          <p>They just draw. They learn individual motifs, combine them into layered little scenes, and clean up duplicate or stray marks as they draw. Every pixel stays in this private art world.</p>
           <div className="bot-roster">{civilisation.current.agents.map(agent => <span key={agent.id}><i className="bot-dot" style={{background:["#c7f36b","#3985f6","#e65baf","#ffb34d","#55c7ad","#e7e8ef"][agent.id]}}/>{agent.name} · Lv {agent.skill} · {agent.activeMotif ?? "observing"}</span>)}</div>
           <div className="civilisation-stats"><b>Era {Math.floor(civilisationTick/120)+1}</b><b>{civilisationTick.toLocaleString()} turns</b><b>{civilisation.current.agents.reduce((sum,a)=>sum+a.discoveries,0)} discoveries</b></div>
           <div className="bot-actions"><button onClick={() => setCivilisationRunning(v => !v)}>{civilisationRunning ? <Pause size={14}/> : <Play size={14}/>} {civilisationRunning ? "Pause drawing" : "Resume drawing"}</button><button onClick={resetCivilisation}><Trash2 size={14}/> Reset world</button></div>
