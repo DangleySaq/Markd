@@ -67,3 +67,5 @@
   .footer-links button{font-size:7px}
 }
 @media(prefers-reduced-motion:reduce){.spin{animation:none}}
+
+.tool:disabled,.tool.tool-disabled{opacity:.35;cursor:not-allowed;filter:grayscale(1)}.tool:disabled:hover{background:transparent;color:#989ba5}
