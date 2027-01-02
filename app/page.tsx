@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent, PointerEvent as ReactPointerEvent, WheelEvent } from "react";
 import {
-  Activity, ArrowDownLeft, CircleHelp, Crown, Eye, Flame, Grid2X2,
+  Activity, ArrowDownLeft, CircleHelp, Eye, Flame, Grid2X2,
   LoaderCircle, LogIn, LogOut, Minus, MousePointer2, Move, Plus,
   RotateCcw, Shield, Sparkles, Swords, Users, X, Bot, Play, Pause, Trash2,
 } from "lucide-react";
