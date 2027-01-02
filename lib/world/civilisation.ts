@@ -2,12 +2,12 @@ export type CivPixel = { x: number; y: number; color: string };
 export type Motif = "face" | "flower" | "heart" | "landscape" | "spiral" | "story";
 export type ArtistStyle = "geometric" | "organic" | "minimal" | "ornate" | "dreamlike" | "bold";
 export type CivAgent = {
-  id: number; name: string; style: ArtistStyle; homeX: number; homeY: number; skill: number;
+  id: number; name: string; style: ArtistStyle; homeX: number; homeY: number; skill: number; paused?: boolean;
   population: number; discoveries: number; drawStep: number;
   memory: Record<Motif, number>; activeMotif: Motif | null;
   strokeIndex: number; stroke: CivPixel[]; completed: number; bestReward: number; corrections?: number;
 };
-export type CivState = { tick: number; pixels: CivPixel[]; agents: CivAgent[]; learned: Record<string, number> };
+export type CivState = { tick: number; layoutVersion?: number; pixels: CivPixel[]; agents: CivAgent[]; learned: Record<string, number> };
 
 const names = ["Mira", "Orrin", "Tavi", "Nox", "Edda", "Sol"];
 const styles: ArtistStyle[] = ["organic", "geometric", "dreamlike", "bold", "ornate", "minimal"];
@@ -164,8 +164,8 @@ function chooseMotif(agent: CivAgent): Motif {
   return [...motifs].sort((a, b) => (agent.memory[b] ?? 1) - (agent.memory[a] ?? 1))[0];
 }
 export function createCivilisation(): CivState {
-  return { tick: 0, pixels: [], agents: names.map((name, id) => ({
-    id, name, style: styles[id], homeX: (id % 3 - 1) * 72, homeY: (Math.floor(id / 3) - .5) * 66,
+  return { tick: 0, layoutVersion: 2, pixels: [], agents: names.map((name, id) => ({
+    id, name, style: styles[id], homeX: (id % 3 - 1) * 190, homeY: (Math.floor(id / 3) - .5) * 175,
     skill: 1, population: 1, discoveries: 0, drawStep: 0, memory: emptyMemory(),
     activeMotif: null, strokeIndex: 0, stroke: [], completed: 0, bestReward: 0,
   })), learned: { face: 0, flower: 0, heart: 0, landscape: 0, spiral: 0, story: 0 } };
@@ -175,6 +175,7 @@ export function advanceCivilisation(state: CivState): CivState {
   const learned = { ...state.learned };
   const agents = state.agents.map(previous => {
     const agent = { ...previous, memory: { ...previous.memory }, stroke: [...(previous.stroke ?? [])] };
+    if (agent.paused) return agent;
     if (!agent.stroke.length || agent.strokeIndex >= agent.stroke.length) {
       if (agent.stroke.length && agent.activeMotif) {
         const reward = evaluate(agent.activeMotif, agent.stroke, agent);
@@ -182,6 +183,12 @@ export function advanceCivilisation(state: CivState): CivState {
         agent.memory[agent.activeMotif] = Math.max(.15, Math.min(4, prior * .72 + reward * .48));
         agent.bestReward = Math.max(agent.bestReward, reward);
         agent.completed++;
+        // Move to a fresh study pad inside this artist's own studio. Old work stays untouched.
+        const pad = agent.completed % 4;
+        const baseX = (agent.id % 3 - 1) * 190;
+        const baseY = (Math.floor(agent.id / 3) - .5) * 175;
+        agent.homeX = baseX + (pad % 2 === 0 ? -46 : 46);
+        agent.homeY = baseY + (pad < 2 ? -46 : 46);
         agent.discoveries = Object.values(agent.memory).filter(value => value > 1.35).length;
         learned[agent.activeMotif] = (learned[agent.activeMotif] ?? 0) + 1;
       }
@@ -198,5 +205,5 @@ export function advanceCivilisation(state: CivState): CivState {
     return agent;
   });
   const all = Array.from(pixels.values());
-  return { tick, pixels: all.length > 12000 ? all.slice(-12000) : all, agents, learned };
+  return { tick, layoutVersion: 2, pixels: all, agents, learned };
 }
