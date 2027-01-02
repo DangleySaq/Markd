@@ -562,7 +562,7 @@ export default function Home() {
   function focusArtist(id: number) {
     const agent = civilisation.current.agents.find(item => item.id === id);
     if (!agent) return;
-    const nextZoom = 2.2;
+    const nextZoom = 0.4;
     setZoom(nextZoom);
     setOffset({ x: -agent.homeX * CELL * nextZoom, y: -agent.homeY * CELL * nextZoom });
     setImmersiveMode(true);
