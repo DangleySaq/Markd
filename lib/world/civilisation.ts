@@ -1,4 +1,4 @@
-export type CivPixel = { x: number; y: number; color: string };
+export type CivPixel = { x: number; y: number; color: string; artistId?: number };
 export type Motif = "face" | "flower" | "heart" | "landscape" | "spiral" | "story";
 export type ArtistStyle = "geometric" | "organic" | "minimal" | "ornate" | "dreamlike" | "bold";
 export type CivAgent = {
@@ -6,8 +6,10 @@ export type CivAgent = {
   population: number; discoveries: number; drawStep: number;
   memory: Record<Motif, number>; activeMotif: Motif | null;
   strokeIndex: number; stroke: CivPixel[]; completed: number; bestReward: number; corrections?: number;
+  socialAction?: "collaborated" | "sabotaged" | "observed" | null; socialTarget?: number | null;
 };
-export type CivState = { tick: number; layoutVersion?: number; pixels: CivPixel[]; agents: CivAgent[]; learned: Record<string, number> };
+export type CivEvent = { id: number; tick: number; artistId: number; targetId: number; kind: "collaboration" | "sabotage"; text: string };
+export type CivState = { tick: number; layoutVersion?: number; pixels: CivPixel[]; agents: CivAgent[]; learned: Record<string, number>; events?: CivEvent[] };
 
 const names = ["Mira", "Orrin", "Tavi", "Nox", "Edda", "Sol"];
 const styles: ArtistStyle[] = ["organic", "geometric", "dreamlike", "bold", "ornate", "minimal"];
@@ -164,7 +166,7 @@ function chooseMotif(agent: CivAgent): Motif {
   return [...motifs].sort((a, b) => (agent.memory[b] ?? 1) - (agent.memory[a] ?? 1))[0];
 }
 export function createCivilisation(): CivState {
-  return { tick: 0, layoutVersion: 3, pixels: [], agents: names.map((name, id) => ({
+  return { tick: 0, layoutVersion: 4, pixels: [], events: [], agents: names.map((name, id) => ({
     id, name, style: styles[id], homeX: (id % 3 - 1) * 190, homeY: (Math.floor(id / 3) - .5) * 175,
     skill: 1, population: 1, discoveries: 0, drawStep: 0, memory: emptyMemory(),
     activeMotif: null, strokeIndex: 0, stroke: [], completed: 0, bestReward: 0,
@@ -183,6 +185,35 @@ export function advanceCivilisation(state: CivState): CivState {
         agent.memory[agent.activeMotif] = Math.max(.15, Math.min(4, prior * .72 + reward * .48));
         agent.bestReward = Math.max(agent.bestReward, reward);
         agent.completed++;
+        const finishedX = agent.homeX, finishedY = agent.homeY;
+        // Social choices emerge from experience and personality seeds, not a fixed turn order.
+        // Some artists wander over to embellish a peer's work; others occasionally sabotage it.
+        const socialRoll = hash(agent.id * 211 + agent.completed * 47 + tick * .013);
+        const peers = state.agents.filter(peer => peer.id !== agent.id && !peer.paused);
+        const peer = peers.length ? peers[Math.floor(hash(agent.id * 31 + agent.completed * 19) * peers.length)] : undefined;
+        if (peer && socialRoll < .20) {
+          const targetX = peer.homeX, targetY = peer.homeY - (peer.completed > 0 ? 82 : 0);
+          if (socialRoll < .13) {
+            const guest = { ...agent, homeX: targetX, homeY: targetY, skill: Math.max(1, agent.skill), completed: agent.completed };
+            const guestMotif = peer.activeMotif ?? agent.activeMotif;
+            const additions = makeMotif(guestMotif, guest).filter((_, index) => index % 3 !== 1);
+            for (const extra of additions) pixels.set(extra.x + ":" + extra.y, { ...extra, artistId: agent.id });
+            agent.socialAction = "collaborated";
+            agent.socialTarget = peer.id;
+          } else {
+            let removed = 0;
+            for (const [key, point] of pixels) {
+              if (point.artistId === peer.id && Math.abs(point.x - targetX) <= 34 && Math.abs(point.y - targetY) <= 34 && hash(point.x * 13 + point.y * 7 + agent.id * 97 + agent.completed) < .32) {
+                pixels.delete(key); removed++;
+              }
+            }
+            agent.socialAction = "sabotaged";
+            agent.socialTarget = peer.id;
+          }
+        } else {
+          agent.socialAction = "observed";
+          agent.socialTarget = peer?.id ?? null;
+        }
         // Move to a fresh study pad inside this artist's own studio. Old work stays untouched.
         const baseX = (agent.id % 3 - 1) * 190;
         const baseY = (Math.floor(agent.id / 3) - .5) * 175;
@@ -198,11 +229,11 @@ export function advanceCivilisation(state: CivState): CivState {
       agent.strokeIndex = 0;
     }
     const point = agent.stroke[agent.strokeIndex++];
-    if (point) pixels.set(point.x + ":" + point.y, point);
+    if (point) pixels.set(point.x + ":" + point.y, { ...point, artistId: agent.id });
     agent.drawStep++;
     agent.skill = 1 + Math.floor(agent.completed / 3) + Math.floor(agent.discoveries / 2);
     return agent;
   });
   const all = Array.from(pixels.values());
-  return { tick, layoutVersion: 3, pixels: all.length > 12000 ? all.slice(-12000) : all, agents, learned };
+  return { tick, layoutVersion: 4, pixels: all.length > 12000 ? all.slice(-12000) : all, agents, learned, events: state.events ?? [] };
 }
