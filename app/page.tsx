@@ -57,6 +57,7 @@ export default function Home() {
   const [activeBlueprint, setActiveBlueprint] = useState<Blueprint | null>(null);
   const [blueprintOrigin, setBlueprintOrigin] = useState<{x:number;y:number} | null>(null);
   const [civilisationRunning, setCivilisationRunning] = useState(true);
+  const [showCivilisationPanel, setShowCivilisationPanel] = useState(true);
   const [civilisationTick, setCivilisationTick] = useState(0);
   const [civilisationPopulation, setCivilisationPopulation] = useState(6);
   const [dragging, setDragging] = useState(false);
@@ -492,6 +493,7 @@ export default function Home() {
     setCivilisationPopulation(civilisation.current.agents.reduce((sum, agent) => sum + agent.skill, 0));
     setCivilisationMode(true);
     setCivilisationRunning(true);
+    setShowCivilisationPanel(true);
     setShowBotLab(false);
   }
 
@@ -574,8 +576,9 @@ export default function Home() {
         </div>
         <div className="mode-badge"><span className={civilisationMode ? "mode-dot" : mode === "controlled" ? "mode-dot" : "mode-dot danger"}/>{civilisationMode ? "ARTIST MODE" : mode === "controlled" ? "CONTROLLED MODE" : "ANARCHY MODE"}</div>
 
-        {civilisationMode && <aside className="bot-lab-panel civilisation-panel">
-          <div className="bot-lab-heading"><span><Bot size={16}/> THE LITTLE ART STUDIO</span><button onClick={() => setCivilisationMode(false)} aria-label="Exit civilisation"><X size={15}/></button></div>
+        {civilisationMode && !showCivilisationPanel && <button className="bot-lab-toggle civilisation-reopen" onClick={() => setShowCivilisationPanel(true)}><Bot size={15}/> Artist studio</button>}
+        {civilisationMode && showCivilisationPanel && <aside className="bot-lab-panel civilisation-panel">
+          <div className="bot-lab-heading"><span><Bot size={16}/> THE LITTLE ART STUDIO</span><button onClick={() => setShowCivilisationPanel(false)} aria-label="Hide artist studio"><X size={15}/></button></div>
           <p>They just draw. They start with simple marks and smiley faces, then gradually discover curves, portraits, shading and composition. Every pixel stays in this private art world.</p>
           <div className="bot-roster">{civilisation.current.agents.map(agent => <span key={agent.id}><i className="bot-dot" style={{background:["#c7f36b","#3985f6","#e65baf","#ffb34d","#55c7ad","#e7e8ef"][agent.id]}}/>{agent.name} · Lv {agent.skill} · {agent.activeMotif ?? "observing"}</span>)}</div>
           <div className="civilisation-stats"><b>Era {Math.floor(civilisationTick/120)+1}</b><b>{civilisationTick.toLocaleString()} turns</b><b>{civilisation.current.agents.reduce((sum,a)=>sum+a.discoveries,0)} discoveries</b></div>
