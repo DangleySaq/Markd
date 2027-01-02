@@ -90,7 +90,7 @@ export default function Home() {
     const projectUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
     const stage = wrapRef.current;
-    if (!supabase || !projectUrl || !publishableKey || !stage) return;
+    if (!supabase || !projectUrl || !publishableKey || !stage || civilisationMode) return;
     const rect = stage.getBoundingClientRect();
     const bounds = visibleChunkBounds({ width: rect.width, height: rect.height }, { zoom, offsetX: offset.x, offsetY: offset.y }, CELL, 1);
     const tasks: Promise<ChunkResponse>[] = [];
@@ -143,7 +143,7 @@ export default function Home() {
     } finally {
       if (!signal.aborted) setWorldBusy(false);
     }
-  }, [supabase, mode, zoom, offset.x, offset.y]);
+  }, [supabase, mode, zoom, offset.x, offset.y, civilisationMode]);
 
   useEffect(() => {
     setBotLabAllowed(process.env.NODE_ENV !== "production" || new URLSearchParams(window.location.search).get("botlab") === "1");
@@ -169,6 +169,16 @@ export default function Home() {
   }, [supabase, mode, user?.id]);
 
   useEffect(() => {
+    if (!civilisationMode) return;
+    pixelsRef.current.clear();
+    pixelsByChunk.current.clear();
+    liveOverrides.current.clear();
+    setPixelRevision(v => v + 1);
+    setPixelCount(0);
+    setLoadedChunks(0);
+  }, [civilisationMode]);
+
+  useEffect(() => {
     pixelsRef.current.clear();
     pixelsByChunk.current.clear();
     liveOverrides.current.clear();
@@ -182,12 +192,12 @@ export default function Home() {
     const channel = supabase.channel("markd-pixels-" + mode)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "world_changes", filter: "world=eq." + mode }, payload => {
         const row = payload.new as { x: number; y: number; color: string };
-        if (Number.isSafeInteger(row.x) && Number.isSafeInteger(row.y) && /^#[0-9a-f]{6}$/i.test(row.color)) {
+        if (!civilisationMode && Number.isSafeInteger(row.x) && Number.isSafeInteger(row.y) && /^#[0-9a-f]{6}$/i.test(row.color)) {
           putLocal({ x: row.x, y: row.y, color: row.color.toLowerCase() });
         }
       }).subscribe();
     return () => { void supabase.removeChannel(channel); };
-  }, [supabase, mode, putLocal]);
+  }, [supabase, mode, putLocal, civilisationMode]);
 
   useEffect(() => {
     if (!supabase) return;
@@ -505,7 +515,7 @@ export default function Home() {
         </div>
         <div className="top-actions">
           <div className="online"><span/> {online} here</div>
-          {<button className="bot-lab-toggle" onClick={() => civilisationMode ? setCivilisationMode(false) : enterCivilisation()}><Bot size={15}/>{civilisationMode ? "Exit civilisation" : "Civilisation"}</button>}{botLabAllowed && !civilisationMode && <button className="bot-lab-toggle" onClick={() => setShowBotLab(v => !v)}><Bot size={15}/> Bot lab</button>}
+          {<button className="bot-lab-toggle" onClick={() => { if (civilisationMode) { setCivilisationMode(false); setBotPixels([]); } else enterCivilisation(); }}><Bot size={15}/>{civilisationMode ? "Exit civilisation" : "Civilisation"}</button>}{botLabAllowed && !civilisationMode && <button className="bot-lab-toggle" onClick={() => setShowBotLab(v => !v)}><Bot size={15}/> Bot lab</button>}
           <button className="icon-button" onClick={() => setShowHelp(true)} aria-label="Help"><CircleHelp size={18}/></button>
           {user ? <button className="account-button" onClick={() => void signOut()} title="Sign out"><LogOut size={15}/><span>Sign out</span></button> : <button className="account-button" onClick={() => setShowAuth(true)}><LogIn size={15}/><span>Sign in</span></button>}
         </div>
