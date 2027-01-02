@@ -577,7 +577,7 @@ export default function Home() {
         {civilisationMode && <aside className="bot-lab-panel civilisation-panel">
           <div className="bot-lab-heading"><span><Bot size={16}/> THE LITTLE ART STUDIO</span><button onClick={() => setCivilisationMode(false)} aria-label="Exit civilisation"><X size={15}/></button></div>
           <p>They just draw. They start with simple marks and smiley faces, then gradually discover curves, portraits, shading and composition. Every pixel stays in this private art world.</p>
-          <div className="bot-roster">{civilisation.current.agents.map(agent => <span key={agent.id}><i className="bot-dot" style={{background:["#c7f36b","#3985f6","#e65baf","#ffb34d","#55c7ad","#e7e8ef"][agent.id]}}/>{agent.name} · Lv {agent.skill}</span>)}</div>
+          <div className="bot-roster">{civilisation.current.agents.map(agent => <span key={agent.id}><i className="bot-dot" style={{background:["#c7f36b","#3985f6","#e65baf","#ffb34d","#55c7ad","#e7e8ef"][agent.id]}}/>{agent.name} · Lv {agent.skill} · {agent.activeMotif ?? "observing"}</span>)}</div>
           <div className="civilisation-stats"><b>Era {Math.floor(civilisationTick/120)+1}</b><b>{civilisationTick.toLocaleString()} turns</b><b>{civilisation.current.agents.reduce((sum,a)=>sum+a.discoveries,0)} discoveries</b></div>
           <div className="bot-actions"><button onClick={() => setCivilisationRunning(v => !v)}>{civilisationRunning ? <Pause size={14}/> : <Play size={14}/>} {civilisationRunning ? "Pause drawing" : "Resume drawing"}</button><button onClick={resetCivilisation}><Trash2 size={14}/> Reset world</button></div>
           <small>Autonomous pixel artists · saved on this device · private from the shared canvas</small>
