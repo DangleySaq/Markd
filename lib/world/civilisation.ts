@@ -1,10 +1,10 @@
 export type CivPixel = { x: number; y: number; color: string };
-export type Motif = "face" | "flower" | "heart" | "landscape" | "spiral";
+export type Motif = "face" | "flower" | "heart" | "landscape" | "spiral" | "story";
 export type CivAgent = {
   id: number; name: string; homeX: number; homeY: number; skill: number;
   population: number; discoveries: number; drawStep: number;
   memory: Record<Motif, number>; activeMotif: Motif | null;
-  strokeIndex: number; stroke: CivPixel[]; completed: number; bestReward: number;
+  strokeIndex: number; stroke: CivPixel[]; completed: number; bestReward: number; corrections?: number;
 };
 export type CivState = { tick: number; pixels: CivPixel[]; agents: CivAgent[]; learned: Record<string, number> };
 
@@ -17,8 +17,8 @@ const palettes = [
   ["#55c7ad", "#4f8d7d", "#d7f4e9", "#ffd43b"],
   ["#e7e8ef", "#aeb5c8", "#6c7186", "#c7f36b"],
 ];
-const motifs: Motif[] = ["face", "flower", "heart", "landscape", "spiral"];
-const emptyMemory = (): Record<Motif, number> => ({ face: 1, flower: 1, heart: 1, landscape: 1, spiral: 1 });
+const motifs: Motif[] = ["face", "flower", "heart", "landscape", "spiral", "story"];
+const emptyMemory = (): Record<Motif, number> => ({ face: 1, flower: 1, heart: 1, landscape: 1, spiral: 1, story: 1 });
 const hash = (n: number) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 const line = (x1: number, y1: number, x2: number, y2: number, n: number, color: string): CivPixel[] => {
   const out: CivPixel[] = [];
@@ -75,6 +75,41 @@ function makeMotif(motif: Motif, agent: CivAgent): CivPixel[] {
     if (level >= 5) out.push(...line(x - 14, y - 4, x - 8, y - 10, 6, light), ...line(x + 4, y - 3, x + 10, y - 10, 7, light));
     return out;
   }
+  if (motif === "story") {
+    // A tiny layered scene: sky, sun, hills, a cottage and a tree.
+    const out: CivPixel[] = [];
+    const ground = y + 17;
+    out.push(...ellipse(x + 17, y - 19, 5 + detail * .25, 5 + detail * .25, 28, accent));
+    out.push(...line(x - 29, ground, x + 29, ground, 58, shade));
+    out.push(...line(x - 28, ground - 1, x - 13, y + 5, 20, ink));
+    out.push(...line(x - 13, y + 5, x + 1, ground - 1, 20, ink));
+    out.push(...line(x + 1, ground - 1, x + 15, y + 7, 20, ink));
+    out.push(...line(x + 15, y + 7, x + 29, ground - 1, 20, ink));
+    // Cottage body and roof.
+    out.push(...line(x - 10, y + 5, x - 10, ground, 13, light));
+    out.push(...line(x + 10, y + 5, x + 10, ground, 13, light));
+    out.push(...line(x - 10, ground, x + 10, ground, 20, light));
+    out.push(...line(x - 12, y + 6, x, y - 5, 17, ink));
+    out.push(...line(x, y - 5, x + 12, y + 6, 17, ink));
+    out.push(...line(x - 2, y + 11, x - 2, ground, 7, shade));
+    if (level >= 3) {
+      // Tree, window, stepping stones and cloud.
+      out.push(...line(x + 21, y + 5, x + 21, ground, 13, shade));
+      out.push(...ellipse(x + 21, y + 2, 6, 7, 22, light));
+      out.push(...line(x + 4, y + 10, x + 8, y + 10, 4, accent));
+      out.push(...line(x - 23, y - 17, x - 16, y - 17, 7, light));
+      out.push(...ellipse(x - 20, y - 18, 3, 2, 12, light));
+    }
+    if (level >= 5) {
+      // Texture and reflected light give the scene a little depth.
+      out.push(...line(x - 28, ground + 4, x - 18, ground + 4, 10, light));
+      out.push(...line(x + 12, ground + 4, x + 27, ground + 4, 15, light));
+      out.push(...line(x - 7, y + 8, x - 4, y + 8, 3, accent));
+      out.push(...line(x + 5, y + 8, x + 8, y + 8, 3, accent));
+      out.push(...ellipse(x + 17, y - 19, 2, 2, 8, light));
+    }
+    return out;
+  }
   const out: CivPixel[] = [];
   const turns = 4 + Math.min(3, Math.floor(level / 2));
   for (let i = 0; i < 120 + detail * 30; i++) { const t = i / (119 + detail * 30) * Math.PI * 2 * turns, r = 1 + i / (119 + detail * 30) * (17 + detail * 2); out.push({ x: x + Math.round(Math.cos(t) * r), y: y + Math.round(Math.sin(t) * r), color: i % 9 === 0 ? accent : i % 5 === 0 ? shade : ink }); }
@@ -92,8 +127,33 @@ function evaluate(motif: Motif, stroke: CivPixel[], agent: CivAgent): number {
   for (const p of stroke) if (mirrored.has((2 * agent.homeX - p.x) + ":" + p.y)) symmetryHits++;
   const symmetry = symmetryHits / stroke.length, balance = 1 - Math.min(1, Math.abs(w - h) / Math.max(w, h));
   const detailBonus = Math.min(.12, new Set(stroke.map(p => p.color)).size * .025);
-  const shapeBias = motif === "landscape" || motif === "spiral" ? .04 : .08;
+  const shapeBias = motif === "landscape" || motif === "spiral" || motif === "story" ? .04 : .08;
   return Math.max(.05, Math.min(1, .38 + density * .16 + symmetry * .12 + balance * .08 + novelty * .12 + detailBonus + shapeBias));
+}
+function refineStroke(stroke: CivPixel[], agent: CivAgent): { pixels: CivPixel[]; corrections: number } {
+  // Remove duplicate coordinates and stray marks outside the artist's working frame.
+  // This is deterministic self-correction, not a neural-network prediction.
+  const seen = new Set<string>();
+  const pixels: CivPixel[] = [];
+  let corrections = 0;
+  for (const point of stroke) {
+    if (!Number.isSafeInteger(point.x) || !Number.isSafeInteger(point.y) || !/^#[0-9a-f]{6}$/i.test(point.color)) {
+      corrections++;
+      continue;
+    }
+    if (Math.abs(point.x - agent.homeX) > 34 || Math.abs(point.y - agent.homeY) > 34) {
+      corrections++;
+      continue;
+    }
+    const key = point.x + ":" + point.y;
+    if (seen.has(key)) {
+      corrections++;
+      continue;
+    }
+    seen.add(key);
+    pixels.push(point);
+  }
+  return { pixels, corrections };
 }
 function chooseMotif(agent: CivAgent): Motif {
   // Occasionally explore a less familiar subject; otherwise revisit the most rewarding study.
@@ -105,7 +165,7 @@ export function createCivilisation(): CivState {
     id, name, homeX: (id % 3 - 1) * 72, homeY: (Math.floor(id / 3) - .5) * 66,
     skill: 1, population: 1, discoveries: 0, drawStep: 0, memory: emptyMemory(),
     activeMotif: null, strokeIndex: 0, stroke: [], completed: 0, bestReward: 0,
-  })), learned: { face: 0, flower: 0, heart: 0, landscape: 0, spiral: 0 } };
+  })), learned: { face: 0, flower: 0, heart: 0, landscape: 0, spiral: 0, story: 0 } };
 }
 export function advanceCivilisation(state: CivState): CivState {
   const tick = state.tick + 1, pixels = new Map(state.pixels.map(p => [p.x + ":" + p.y, p]));
@@ -123,7 +183,9 @@ export function advanceCivilisation(state: CivState): CivState {
         learned[agent.activeMotif] = (learned[agent.activeMotif] ?? 0) + 1;
       }
       agent.activeMotif = chooseMotif(agent);
-      agent.stroke = makeMotif(agent.activeMotif, agent);
+      const refined = refineStroke(makeMotif(agent.activeMotif, agent), agent);
+      agent.stroke = refined.pixels;
+      agent.corrections = (agent.corrections ?? 0) + refined.corrections;
       agent.strokeIndex = 0;
     }
     const point = agent.stroke[agent.strokeIndex++];
