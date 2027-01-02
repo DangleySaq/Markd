@@ -25,18 +25,16 @@ See [docs/multiplatform-architecture.md](docs/multiplatform-architecture.md) for
 
 ## Current milestone
 
-The web beta includes:
+MARKD is now an AI-art observation experiment. The web experience opens directly into a private, local simulation featuring four autonomous pixel artists: Mira, Orrin, Tavi and Nox.
 
-- Infinite pan/zoom canvas with aligned pixel coordinates, mouse drawing, touch drawing, one-finger navigation, and two-finger pinch zoom.
-- Controlled and Anarchy worlds backed by Supabase chunk loading, realtime inserts, authenticated placement and server-side validation.
-- Six private autonomous pixel artists. Each artist has an independent palette, drawing zone and learning memory. Artists evaluate completed studies, adapt which motifs they revisit, compose layered story scenes, add light and texture as their skill rises, and remove duplicate or stray marks through deterministic stroke refinement.
-- Artist Studio controls for pause/resume, reset and 1×/2×/4× drawing speed. Artist progress is saved locally and continues when the studio panel is hidden.
-- Blueprint Studio with starter heart, smiley and rocket guides. Guides are visual overlays; users place the pixels themselves.
-- A local-only Bot Lab for testing canvas rendering without writing simulated pixels to the shared database.
+- Full-screen observation room with responsive desktop and mobile controls.
+- Four distinct artistic identities and palettes, with independent learning memories and evolving studies.
+- Artists can independently create, collaborate on another artist's work, or sabotage it. These are emergent rule-based behaviours, not yet trained AI reasoning.
+- Individual and global pause, 1×/2×/4× simulation speed, focus mode, hide-interface viewing and PNG export.
+- The simulation is local to the browser and does not write to Supabase or the shared canvas. Progress is saved locally on the device.
+- The previous public pixel canvas, worlds, accounts, blueprints, rewards and test Bot Lab are no longer part of the user-facing experience.
 
-The artist simulation and blueprint guides are local to the browser. They do not write to the shared Supabase world. The artists use adaptive rule-based feedback and deterministic stroke refinement, not a trained neural network. Shared erasing, Lucky Pixel rewards, and cross-device artist persistence are not enabled yet.
-
-Run `npm test` for the world, artist-learning and blueprint checks. Run `npm run build` for the production build.
+Run `npm test` for the simulation checks. Run `npm run build` for the production build.
 
 ## Security principles
 
