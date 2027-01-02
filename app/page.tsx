@@ -59,6 +59,7 @@ export default function Home() {
   const [civilisationRunning, setCivilisationRunning] = useState(true);
   const [civilisationSpeed, setCivilisationSpeed] = useState(1);
   const [showCivilisationPanel, setShowCivilisationPanel] = useState(true);
+  const [immersiveMode, setImmersiveMode] = useState(false);
   const [civilisationTick, setCivilisationTick] = useState(0);
   const [civilisationPopulation, setCivilisationPopulation] = useState(6);
   const [dragging, setDragging] = useState(false);
@@ -482,6 +483,15 @@ export default function Home() {
   async function signOut() { await supabase?.auth.signOut(); setUser(null); }
 
   useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() === "h" && !event.repeat && !(event.target instanceof HTMLElement && ["INPUT","TEXTAREA"].includes(event.target.tagName))) setImmersiveMode(value => !value);
+      if (event.key === "Escape") setImmersiveMode(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  useEffect(() => {
     if (!civilisationMode || !civilisationRunning) return;
     const timer = window.setInterval(() => {
       civilisation.current = advanceCivilisation(civilisation.current);
@@ -501,7 +511,7 @@ export default function Home() {
       const saved = localStorage.getItem("markd-civilisation-v1");
       if (saved) {
         const parsed = JSON.parse(saved) as CivState;
-        if (Number.isSafeInteger(parsed.tick) && Array.isArray(parsed.pixels) && Array.isArray(parsed.agents) && parsed.agents.length === 6 && parsed.agents.every(agent => Number.isSafeInteger(agent.drawStep) && !!agent.memory && Array.isArray(agent.stroke) && Number.isSafeInteger(agent.strokeIndex))) civilisation.current = parsed;
+        if (parsed.layoutVersion === 2 && Number.isSafeInteger(parsed.tick) && Array.isArray(parsed.pixels) && Array.isArray(parsed.agents) && parsed.agents.length === 6 && parsed.agents.every(agent => Number.isSafeInteger(agent.drawStep) && !!agent.memory && Array.isArray(agent.stroke) && Number.isSafeInteger(agent.strokeIndex))) civilisation.current = parsed;
       }
     } catch { /* start fresh */ }
     setBotPixels(civilisation.current.pixels);
@@ -510,6 +520,7 @@ export default function Home() {
     setCivilisationMode(true);
     setCivilisationRunning(true);
     setShowCivilisationPanel(true);
+    setImmersiveMode(false);
     setShowBotLab(false);
     setShowBlueprints(false);
     setBotRunning(false);
@@ -540,6 +551,21 @@ export default function Home() {
     link.download = "markd-civilisation-" + new Date().toISOString().slice(0, 10) + ".png";
     link.href = canvas.toDataURL("image/png");
     link.click();
+  }
+
+  function setArtistPaused(id: number, paused: boolean) {
+    civilisation.current = { ...civilisation.current, agents: civilisation.current.agents.map(agent => agent.id === id ? { ...agent, paused } : agent) };
+    setBotPixels([...civilisation.current.pixels]);
+    try { localStorage.setItem("markd-civilisation-v1", JSON.stringify(civilisation.current)); } catch { /* optional storage */ }
+  }
+
+  function focusArtist(id: number) {
+    const agent = civilisation.current.agents.find(item => item.id === id);
+    if (!agent) return;
+    const nextZoom = 2.2;
+    setZoom(nextZoom);
+    setOffset({ x: -agent.homeX * CELL * nextZoom, y: -agent.homeY * CELL * nextZoom });
+    setImmersiveMode(true);
   }
 
   function resetCivilisation() {
@@ -575,7 +601,7 @@ export default function Home() {
   }
 
   return (
-    <main className="app-shell">
+    <main className={immersiveMode && civilisationMode ? "app-shell immersive" : "app-shell"}>
       <header className="topbar">
         <a className="brand" href="#"><span className="brand-mark"><i/><i/><i/><i/></span><span>markd<span className="brand-dot">.</span></span></a>
         <div className="world-switch" style={civilisationMode ? {opacity:.35,pointerEvents:"none"} : undefined}>
@@ -596,6 +622,7 @@ export default function Home() {
           onPointerCancel={onPointerUp} onLostPointerCapture={onPointerUp}
           onContextMenu={e => e.preventDefault()} onWheel={onWheel}/>
         <div className="stage-vignette"/>
+        <div className="immersive-toggle-wrap"><button className="immersive-toggle" onClick={() => setImmersiveMode(v => !v)} aria-label={immersiveMode ? "Show interface" : "Hide interface"}>{immersiveMode ? "Show controls" : "Hide UI"} <span>{immersiveMode ? "H" : "H"}</span></button></div>
         <div className="coordinates"><span className="live-dot"/> {worldBusy ? "SYNCING" : "LIVE WORLD"} <b>·</b> X: {cursorCoord.x}, Y: {cursorCoord.y}</div>
         <div className="world-title"><span className="eyebrow">{civilisationMode ? "A WORLD THAT LEARNS TO DRAW" : mode === "controlled" ? "THE COLLABORATIVE WORLD" : "NO RULES. NO OWNERS."}</span><h1>{civilisationMode ? "Artists, evolving." : mode === "controlled" ? "Make your mark." : "Leave it all behind."}</h1><p>{civilisationMode ? "They begin with simple studies, then learn to build tiny scenes with layers, light and detail." : mode === "controlled" ? "A little pixel. A little piece of the internet." : "Anything goes. Nothing is yours for long."}</p></div>
 
@@ -626,10 +653,10 @@ export default function Home() {
         {civilisationMode && showCivilisationPanel && <aside className="bot-lab-panel civilisation-panel">
           <div className="bot-lab-heading"><span><Bot size={16}/> THE LITTLE ART STUDIO</span><button onClick={() => setShowCivilisationPanel(false)} aria-label="Hide artist studio"><X size={15}/></button></div>
           <p>They just draw. They learn individual motifs, combine them into layered little scenes, and clean up duplicate or stray marks as they draw. Every pixel stays in this private art world.</p>
-          <div className="artist-roster">{civilisation.current.agents.map(agent => <article key={agent.id}><header><i className="bot-dot" style={{background:["#c7f36b","#3985f6","#e65baf","#ffb34d","#55c7ad","#e7e8ef"][agent.id]}}/><b>{agent.name}</b><small>{agent.style ?? ["organic","geometric","dreamlike","bold","ornate","minimal"][agent.id]}</small></header><span>Lv {agent.skill} · {agent.activeMotif ?? "choosing study"}</span><footer>{agent.completed} studies · best {Math.round(agent.bestReward*100)}%</footer></article>)}</div>
+          <div className="artist-roster">{civilisation.current.agents.map(agent => <article key={agent.id}><header><i className="bot-dot" style={{background:["#c7f36b","#3985f6","#e65baf","#ffb34d","#55c7ad","#e7e8ef"][agent.id]}}/><b>{agent.name}</b><small>{agent.style ?? ["organic","geometric","dreamlike","bold","ornate","minimal"][agent.id]}</small></header><span>Lv {agent.skill} · {agent.activeMotif ?? "choosing study"}{agent.paused ? " · paused" : ""}</span><footer>{agent.completed} studies · best {Math.round(agent.bestReward*100)}%</footer><div className="artist-card-actions"><button onClick={() => setArtistPaused(agent.id, !agent.paused)}>{agent.paused ? "Resume" : "Pause"}</button><button onClick={() => focusArtist(agent.id)}>Focus</button></div></article>)}</div>
           <div className="civilisation-stats"><b>Era {Math.floor(civilisationTick/120)+1}</b><b>{civilisationTick.toLocaleString()} turns</b><b>{civilisation.current.agents.reduce((sum,a)=>sum+a.discoveries,0)} discoveries</b><b>{civilisation.current.agents.reduce((sum,a)=>sum+a.completed,0)} studies</b></div>
           <div className="bot-actions"><button onClick={() => setCivilisationRunning(v => !v)}>{civilisationRunning ? <Pause size={14}/> : <Play size={14}/>} {civilisationRunning ? "Pause drawing" : "Resume drawing"}</button><button onClick={exportCivilisationArtwork} disabled={!civilisation.current.pixels.length}><ArrowDownLeft size={14}/> Export PNG</button><button onClick={resetCivilisation}><Trash2 size={14}/> Reset</button></div>
-          <div className="artist-speed" aria-label="Drawing speed">Speed {([1,2,4] as const).map(speed => <button key={speed} className={civilisationSpeed === speed ? "selected" : ""} onClick={() => setCivilisationSpeed(speed)}>{speed}×</button>)}</div>
+          <div className="artist-speed" aria-label="Drawing speed">All artists speed {([1,2,4] as const).map(speed => <button key={speed} className={civilisationSpeed === speed ? "selected" : ""} onClick={() => setCivilisationSpeed(speed)}>{speed}×</button>)}</div>
           <small>Autonomous pixel artists · saved on this device · private from the shared canvas</small>
         </aside>}
         {showBotLab && botLabAllowed && <aside className="bot-lab-panel">
