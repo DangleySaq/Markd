@@ -10,6 +10,7 @@ import {
 import type { User } from "@supabase/supabase-js";
 import { getSupabase } from "../lib/supabase/browser";
 import { getTestBotPixel } from "../lib/world/bots";
+import { advanceCivilisation, createCivilisation, type CivState } from "../lib/world/civilisation";
 import { gridLineStart, offsetForAnchor, screenToWorld, screenToWorldFloat, visibleChunkBounds } from "../lib/world/view";
 
 type Mode = "controlled" | "anarchy";
@@ -33,6 +34,7 @@ export default function Home() {
   const lastPainted = useRef<string | null>(null);
   const botMap = useRef(new Map<string, Point>());
   const botTick = useRef(0);
+  const civilisation = useRef<CivState>(createCivilisation());
   const sessionKey = useRef<string | null>(null);
   const cursorFrame = useRef(0);
 
@@ -49,6 +51,10 @@ export default function Home() {
   const [showBotLab, setShowBotLab] = useState(false);
   const [botLabAllowed, setBotLabAllowed] = useState(false);
   const [botRunning, setBotRunning] = useState(false);
+  const [civilisationMode, setCivilisationMode] = useState(false);
+  const [civilisationRunning, setCivilisationRunning] = useState(true);
+  const [civilisationTick, setCivilisationTick] = useState(0);
+  const [civilisationPopulation, setCivilisationPopulation] = useState(6);
   const [dragging, setDragging] = useState(false);
   const [cursorCoord, setCursorCoord] = useState({ x: 0, y: 0 });
   const [user, setUser] = useState<User | null>(null);
@@ -261,6 +267,7 @@ export default function Home() {
   }, [pixelRevision, botPixels, zoom, offset.x, offset.y]);
 
   async function paintAt(point: { x: number; y: number }) {
+    if (civilisationMode) return;
     const key = point.x + ":" + point.y;
     if (tool === "erase") {
       setWorldError(mode === "controlled" ? "Erasing is disabled in Controlled mode." : "Shared erasing is not enabled yet.");
@@ -321,7 +328,7 @@ export default function Home() {
       pointer.current.panning = false;
       return;
     }
-    pointer.current = { down: true, panning: tool === "pan" || e.button === 1 || e.shiftKey, lastX: e.clientX, lastY: e.clientY };
+    pointer.current = { down: true, panning: civilisationMode || tool === "pan" || e.button === 1 || e.shiftKey, lastX: e.clientX, lastY: e.clientY };
     setDragging(pointer.current.panning);
     lastPainted.current = null;
     if (!pointer.current.panning && e.button === 0) {
@@ -426,6 +433,45 @@ export default function Home() {
   async function signOut() { await supabase?.auth.signOut(); setUser(null); }
 
   useEffect(() => {
+    if (!civilisationMode || !civilisationRunning) return;
+    const timer = window.setInterval(() => {
+      civilisation.current = advanceCivilisation(civilisation.current);
+      const next = civilisation.current;
+      setBotPixels(next.pixels);
+      setCivilisationTick(next.tick);
+      setCivilisationPopulation(next.agents.reduce((sum, agent) => sum + agent.population, 0));
+      if (next.tick % 20 === 0) {
+        try { localStorage.setItem("markd-civilisation-v1", JSON.stringify(next)); } catch { /* optional storage */ }
+      }
+    }, 220);
+    return () => window.clearInterval(timer);
+  }, [civilisationMode, civilisationRunning]);
+
+  function enterCivilisation() {
+    try {
+      const saved = localStorage.getItem("markd-civilisation-v1");
+      if (saved) {
+        const parsed = JSON.parse(saved) as CivState;
+        if (Number.isSafeInteger(parsed.tick) && Array.isArray(parsed.pixels) && Array.isArray(parsed.agents) && parsed.agents.length === 6) civilisation.current = parsed;
+      }
+    } catch { /* start fresh */ }
+    setBotPixels(civilisation.current.pixels);
+    setCivilisationTick(civilisation.current.tick);
+    setCivilisationPopulation(civilisation.current.agents.reduce((sum, agent) => sum + agent.population, 0));
+    setCivilisationMode(true);
+    setCivilisationRunning(true);
+    setShowBotLab(false);
+  }
+
+  function resetCivilisation() {
+    civilisation.current = createCivilisation();
+    setBotPixels([]);
+    setCivilisationTick(0);
+    setCivilisationPopulation(6);
+    try { localStorage.removeItem("markd-civilisation-v1"); } catch { /* optional storage */ }
+  }
+
+  useEffect(() => {
     if (!botRunning) return;
     const timer = window.setInterval(() => {
       for (let botId = 0; botId < 3; botId++) {
@@ -453,13 +499,13 @@ export default function Home() {
     <main className="app-shell">
       <header className="topbar">
         <a className="brand" href="#"><span className="brand-mark"><i/><i/><i/><i/></span><span>markd<span className="brand-dot">.</span></span></a>
-        <div className="world-switch">
+        <div className="world-switch" style={civilisationMode ? {opacity:.35,pointerEvents:"none"} : undefined}>
           <button className={mode === "controlled" ? "world-option active" : "world-option"} onClick={() => changeMode("controlled")}><Shield size={14}/> Controlled</button>
           <button className={mode === "anarchy" ? "world-option active anarchy-active" : "world-option"} onClick={() => changeMode("anarchy")}><Swords size={14}/> Anarchy</button>
         </div>
         <div className="top-actions">
           <div className="online"><span/> {online} here</div>
-          {botLabAllowed && <button className="bot-lab-toggle" onClick={() => setShowBotLab(v => !v)}><Bot size={15}/> Bot lab</button>}
+          {<button className="bot-lab-toggle" onClick={() => civilisationMode ? setCivilisationMode(false) : enterCivilisation()}><Bot size={15}/>{civilisationMode ? "Exit civilisation" : "Civilisation"}</button>}{botLabAllowed && !civilisationMode && <button className="bot-lab-toggle" onClick={() => setShowBotLab(v => !v)}><Bot size={15}/> Bot lab</button>}
           <button className="icon-button" onClick={() => setShowHelp(true)} aria-label="Help"><CircleHelp size={18}/></button>
           {user ? <button className="account-button" onClick={() => void signOut()} title="Sign out"><LogOut size={15}/><span>Sign out</span></button> : <button className="account-button" onClick={() => setShowAuth(true)}><LogIn size={15}/><span>Sign in</span></button>}
         </div>
@@ -472,7 +518,7 @@ export default function Home() {
           onContextMenu={e => e.preventDefault()} onWheel={onWheel}/>
         <div className="stage-vignette"/>
         <div className="coordinates"><span className="live-dot"/> {worldBusy ? "SYNCING" : "LIVE WORLD"} <b>·</b> X: {cursorCoord.x}, Y: {cursorCoord.y}</div>
-        <div className="world-title"><span className="eyebrow">{mode === "controlled" ? "THE COLLABORATIVE WORLD" : "NO RULES. NO OWNERS."}</span><h1>{mode === "controlled" ? "Make your mark." : "Leave it all behind."}</h1><p>{mode === "controlled" ? "A little pixel. A little piece of the internet." : "Anything goes. Nothing is yours for long."}</p></div>
+        <div className="world-title"><span className="eyebrow">{civilisationMode ? "A WORLD THAT BUILDS ITSELF" : mode === "controlled" ? "THE COLLABORATIVE WORLD" : "NO RULES. NO OWNERS."}</span><h1>{civilisationMode ? "A civilisation, growing." : mode === "controlled" ? "Make your mark." : "Leave it all behind."}</h1><p>{civilisationMode ? "Six little minds. One growing world. Let’s see what they make." : mode === "controlled" ? "A little pixel. A little piece of the internet." : "Anything goes. Nothing is yours for long."}</p></div>
 
         <div className="tool-palette">
           <div className="tool-row">
@@ -488,14 +534,22 @@ export default function Home() {
           <div className="palette-foot"><span><span className="selected-color" style={{ background: color }}/>{tool === "erase" ? "Eraser selected" : tool === "pan" ? "Pan selected" : "Your colour"}</span><span>{Math.round(zoom * 100)}%</span></div>
         </div>
 
-        <div className="zoom-hint">Drag to draw <b>·</b> Select pan to move <b>·</b> Pinch to zoom</div>
+        <div className="zoom-hint">{civilisationMode ? "Watch them build · drag to explore · pinch to zoom" : "Drag to draw · Select pan to move · Pinch to zoom"}</div>
         <div className="side-stats">
           <div><span className="stat-icon"><Grid2X2 size={15}/></span><div><b>{pixelCount.toLocaleString()}</b><small>LOADED PIXELS</small></div></div>
           <div><span className="stat-icon"><Users size={15}/></span><div><b>{online}</b><small>IN THIS WORLD</small></div></div>
-          {botPixels.length > 0 && <div><span className="stat-icon"><Bot size={15}/></span><div><b>{botPixels.length}</b><small>LOCAL BOT PIXELS</small></div></div>}
+          {botPixels.length > 0 && <div><span className="stat-icon"><Bot size={15}/></span><div><b>{botPixels.length.toLocaleString()}</b><small>{civilisationMode ? "CIVILISATION PIXELS" : "LOCAL BOT PIXELS"}</small></div></div>}{civilisationMode && <div><span className="stat-icon"><Users size={15}/></span><div><b>{civilisationPopulation}</b><small>POPULATION</small></div></div>}
         </div>
-        <div className="mode-badge"><span className={mode === "controlled" ? "mode-dot" : "mode-dot danger"}/>{mode === "controlled" ? "CONTROLLED MODE" : "ANARCHY MODE"}</div>
+        <div className="mode-badge"><span className={civilisationMode ? "mode-dot" : mode === "controlled" ? "mode-dot" : "mode-dot danger"}/>{civilisationMode ? "CIVILISATION MODE" : mode === "controlled" ? "CONTROLLED MODE" : "ANARCHY MODE"}</div>
 
+        {civilisationMode && <aside className="bot-lab-panel civilisation-panel">
+          <div className="bot-lab-heading"><span><Bot size={16}/> THE LITTLE CIVILISATION</span><button onClick={() => setCivilisationMode(false)} aria-label="Exit civilisation"><X size={15}/></button></div>
+          <p>They choose what to build, expand their settlement and slowly improve through experience. This is a self-contained simulation: it never changes the public canvas.</p>
+          <div className="bot-roster">{civilisation.current.agents.map(agent => <span key={agent.id}><i className="bot-dot" style={{background:["#c7f36b","#3985f6","#e65baf","#ffb34d","#55c7ad","#e7e8ef"][agent.id]}}/>{agent.name} · Lv {agent.skill}</span>)}</div>
+          <div className="civilisation-stats"><b>Year {Math.floor(civilisationTick/120)+1}</b><b>{civilisationTick.toLocaleString()} turns</b><b>{civilisation.current.agents.reduce((sum,a)=>sum+a.discoveries,0)} discoveries</b></div>
+          <div className="bot-actions"><button onClick={() => setCivilisationRunning(v => !v)}>{civilisationRunning ? <Pause size={14}/> : <Play size={14}/>} {civilisationRunning ? "Pause growth" : "Resume growth"}</button><button onClick={resetCivilisation}><Trash2 size={14}/> Reset world</button></div>
+          <small>Local simulation · saves on this device · never writes to shared world</small>
+        </aside>}
         {showBotLab && botLabAllowed && <aside className="bot-lab-panel">
           <div className="bot-lab-heading"><span><Bot size={16}/> LOCAL BOT LAB</span><button onClick={() => setShowBotLab(false)} aria-label="Close bot lab"><X size={15}/></button></div>
           <p>Three deterministic test bots draw on this device only. They never write to Supabase or affect the shared world.</p>
