@@ -91,7 +91,8 @@ test("artists work in separate studio zones and move to fresh pads",()=>{
  assert.ok(Math.abs(state.agents[0].homeX-state.agents[1].homeX)>=180);
  assert.ok(Math.abs(state.agents[0].homeY-state.agents[3].homeY)>=160);
  const first=state.agents[0];
- for(let i=0;i<first.stroke.length+1;i++) state=advanceCivilisation(state);
+ state=advanceCivilisation(state);
+ for(let i=0;i<state.agents[0].stroke.length+1;i++) state=advanceCivilisation(state);
  assert.notEqual(state.agents[0].homeX,first.homeX);
  assert.notEqual(state.agents[0].homeY,first.homeY);
 });
