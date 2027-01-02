@@ -57,6 +57,7 @@ export default function Home() {
   const [activeBlueprint, setActiveBlueprint] = useState<Blueprint | null>(null);
   const [blueprintOrigin, setBlueprintOrigin] = useState<{x:number;y:number} | null>(null);
   const [civilisationRunning, setCivilisationRunning] = useState(true);
+  const [civilisationSpeed, setCivilisationSpeed] = useState(1);
   const [showCivilisationPanel, setShowCivilisationPanel] = useState(true);
   const [civilisationTick, setCivilisationTick] = useState(0);
   const [civilisationPopulation, setCivilisationPopulation] = useState(6);
@@ -74,6 +75,10 @@ export default function Home() {
   const [pixelCount, setPixelCount] = useState(0);
   const [loadedChunks, setLoadedChunks] = useState(0);
   const supabase = useMemo(() => getSupabase(), []);
+  const blueprintProgress = useMemo(() => {
+    if (!activeBlueprint || !blueprintOrigin) return 0;
+    return activeBlueprint.pixels.filter(pixel => pixelsRef.current.get((blueprintOrigin.x + pixel.x) + ":" + (blueprintOrigin.y + pixel.y))?.color === pixel.color).length;
+  }, [activeBlueprint, blueprintOrigin, pixelRevision]);
 
   const putLocal = useCallback((point: Point) => {
     const key = point.x + ":" + point.y;
@@ -441,6 +446,16 @@ export default function Home() {
     zoomAt(zoom * (e.deltaY < 0 ? 1.12 : 1 / 1.12), { x: e.clientX - rect.left, y: e.clientY - rect.top });
   }
 
+  function startBlueprint(blueprint: Blueprint) {
+    const rect = wrapRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const center = screenToWorld({ x: rect.width / 2, y: rect.height / 2 }, { width: rect.width, height: rect.height }, { zoom, offsetX: offset.x, offsetY: offset.y }, CELL);
+    setActiveBlueprint(blueprint);
+    setBlueprintOrigin({ x: center.x - Math.floor(blueprint.width / 2), y: center.y - Math.floor(blueprint.height / 2) });
+    setShowBlueprints(false);
+    setTool("draw");
+  }
+
   function changeMode(next: Mode) {
     if (next === "anarchy" && mode !== "anarchy") { setShowWarning(true); return; }
     setMode(next);
@@ -476,9 +491,9 @@ export default function Home() {
       if (next.tick % 20 === 0) {
         try { localStorage.setItem("markd-civilisation-v1", JSON.stringify(next)); } catch { /* optional storage */ }
       }
-    }, 220);
-    return () => window.clearInterval(timer);
-  }, [civilisationMode, civilisationRunning]);
+    }, Math.max(45, Math.round(220 / civilisationSpeed)));
+    return () => { window.clearInterval(timer); try { localStorage.setItem("markd-civilisation-v1", JSON.stringify(civilisation.current)); } catch { /* optional storage */ } };
+  }, [civilisationMode, civilisationRunning, civilisationSpeed]);
 
   function enterCivilisation() {
     try {
@@ -569,6 +584,7 @@ export default function Home() {
         </div>
 
         <div className="zoom-hint">{civilisationMode ? "Watch them draw · drag to explore · pinch to zoom" : "Drag to draw · Select pan to move · Pinch to zoom"}</div>
+        {activeBlueprint && blueprintOrigin && !civilisationMode && <div className="blueprint-progress-float"><b>{activeBlueprint.name}</b><span>{blueprintProgress} / {activeBlueprint.pixels.length} pixels</span><button onClick={() => { setActiveBlueprint(null); setBlueprintOrigin(null); }}>Finish guide</button></div>}
         <div className="side-stats">
           <div><span className="stat-icon"><Grid2X2 size={15}/></span><div><b>{pixelCount.toLocaleString()}</b><small>LOADED PIXELS</small></div></div>
           <div><span className="stat-icon"><Users size={15}/></span><div><b>{online}</b><small>IN THIS WORLD</small></div></div>
@@ -583,6 +599,7 @@ export default function Home() {
           <div className="bot-roster">{civilisation.current.agents.map(agent => <span key={agent.id}><i className="bot-dot" style={{background:["#c7f36b","#3985f6","#e65baf","#ffb34d","#55c7ad","#e7e8ef"][agent.id]}}/>{agent.name} · Lv {agent.skill} · {agent.activeMotif ?? "observing"}</span>)}</div>
           <div className="civilisation-stats"><b>Era {Math.floor(civilisationTick/120)+1}</b><b>{civilisationTick.toLocaleString()} turns</b><b>{civilisation.current.agents.reduce((sum,a)=>sum+a.discoveries,0)} discoveries</b></div>
           <div className="bot-actions"><button onClick={() => setCivilisationRunning(v => !v)}>{civilisationRunning ? <Pause size={14}/> : <Play size={14}/>} {civilisationRunning ? "Pause drawing" : "Resume drawing"}</button><button onClick={resetCivilisation}><Trash2 size={14}/> Reset world</button></div>
+          <div className="artist-speed" aria-label="Drawing speed">Speed {([1,2,4] as const).map(speed => <button key={speed} className={civilisationSpeed === speed ? "selected" : ""} onClick={() => setCivilisationSpeed(speed)}>{speed}×</button>)}</div>
           <small>Autonomous pixel artists · saved on this device · private from the shared canvas</small>
         </aside>}
         {showBotLab && botLabAllowed && <aside className="bot-lab-panel">
@@ -593,11 +610,13 @@ export default function Home() {
           <small>{botPixels.length} simulated pixels · local overlay only</small>
         </aside>}
 
+        {showBlueprints && !civilisationMode && <aside className="bot-lab-panel blueprint-panel"><div className="bot-lab-heading"><span><Eye size={16}/> BLUEPRINT STUDIO</span><button onClick={() => setShowBlueprints(false)} aria-label="Close blueprint studio"><X size={15}/></button></div><p>Choose a guide. It appears faintly over the canvas. Draw the pixels yourself to complete it.</p><div className="blueprint-list">{BLUEPRINTS.map(blueprint => <button key={blueprint.id} onClick={() => startBlueprint(blueprint)}><b>{blueprint.name}</b><small>{blueprint.description} · {blueprint.pixels.length} guide pixels</small></button>)}</div>{activeBlueprint && <button className="blueprint-clear" onClick={() => { setActiveBlueprint(null); setBlueprintOrigin(null); setShowBlueprints(false); }}>Remove current guide</button>}</aside>}
+
         {worldError && <div className="world-error" role="status">{worldError}<button onClick={() => setWorldError("")} aria-label="Dismiss"><X size={13}/></button></div>}
         {!supabase && <div className="world-error">Supabase configuration is missing. Add the public project URL and publishable key.</div>}
       </section>
 
-      <footer className="bottombar"><div className="footer-left"><span className="footer-logo">m.</span><span>One canvas. Infinite possibilities.</span></div><div className="footer-links"><button onClick={() => setShowHelp(true)}>How it works</button><span>·</span><button onClick={() => setShowHelp(true)}>Lucky Pixels <Sparkles size={12}/></button><span>·</span><button onClick={() => setShowBlueprints(v => !v)}>Blueprints <Eye size={12}/></button></div><div className="footer-right"><Activity size={14}/> <span>{loadedChunks ? loadedChunks + " CHUNKS LOADED" : "CONNECTING TO WORLD"}</span></div></footer>
+      <footer className="bottombar"><div className="footer-left"><span className="footer-logo">m.</span><span>One canvas. Infinite possibilities.</span></div><div className="footer-links"><button onClick={() => setShowHelp(true)}>How it works</button><span>·</span><button onClick={() => setShowHelp(true)}>Lucky Pixels <Sparkles size={12}/></button><span>·</span><button onClick={() => setShowBlueprints(v => !v)} disabled={civilisationMode}>Blueprints <Eye size={12}/></button></div><div className="footer-right"><Activity size={14}/> <span>{loadedChunks ? loadedChunks + " CHUNKS LOADED" : "CONNECTING TO WORLD"}</span></div></footer>
 
       {showWarning && <div className="modal-backdrop"><div className="modal"><button className="modal-close" onClick={() => setShowWarning(false)}><X size={18}/></button><div className="modal-symbol danger-symbol"><Flame size={22}/></div><span className="eyebrow">YOU&apos;VE BEEN WARNED</span><h2>Enter the chaos?</h2><p>Anarchy is the wild side of Markd. Anyone can overwrite what you&apos;ve made. Pixel history remains recorded.</p><div className="modal-note">Shared pixel placement is live. Erasing and Lucky Pixel rewards are not enabled yet.</div><div className="modal-actions"><button className="button-secondary" onClick={() => setShowWarning(false)}>Stay here</button><button className="button-danger" onClick={enterAnarchy}>I&apos;m going in <ArrowDownLeft size={16}/></button></div></div></div>}
       {showAuth && <div className="modal-backdrop"><form className="modal auth-modal" onSubmit={submitAuth}><button type="button" className="modal-close" onClick={() => setShowAuth(false)}><X size={18}/></button><span className="eyebrow">YOUR PLACE IN THE WORLD</span><h2>{authMode === "signin" ? "Welcome back." : "Join the canvas."}</h2><p>Sign in to place pixels that everyone can see. Your account keeps your work connected across devices.</p><label>Email address<input type="email" value={email} onChange={e => setEmail(e.target.value)} required autoComplete="email"/></label><label>Password<input type="password" value={password} onChange={e => setPassword(e.target.value)} required minLength={8} autoComplete={authMode === "signin" ? "current-password" : "new-password"}/></label>{authMessage && <div className="auth-message" role="status">{authMessage}</div>}<button className="button-primary" type="submit" disabled={authBusy}>{authBusy ? <LoaderCircle size={16} className="spin"/> : null}{authMode === "signin" ? "Sign in" : "Create account"}</button><button type="button" className="auth-switch" onClick={() => { setAuthMode(authMode === "signin" ? "signup" : "signin"); setAuthMessage(""); }}>{authMode === "signin" ? "New to Markd? Create an account" : "Already have an account? Sign in"}</button></form></div>}
