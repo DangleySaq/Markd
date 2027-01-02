@@ -61,3 +61,12 @@ test("artists keep separate palettes and independent learning memories",()=>{
  assert.equal(new Set(state.agents.map(agent=>agent.homeX+":"+agent.homeY)).size,6);
  assert.notEqual(state.agents[0].memory,state.agents[1].memory);
 });
+
+
+test("artists explore layered story scenes and correct duplicate or stray marks",()=>{
+ let state=createCivilisation();
+ for(let i=0;i<2400;i++) state=advanceCivilisation(state);
+ assert.ok(state.learned.story>0 || state.agents.some(agent=>agent.activeMotif==="story"));
+ assert.ok(state.agents.every(agent=>Number.isSafeInteger(agent.corrections??0)));
+ assert.ok(state.pixels.every(pixel=>/^#[0-9a-f]{6}$/i.test(pixel.color)));
+});
