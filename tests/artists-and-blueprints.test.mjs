@@ -105,3 +105,20 @@ test("paused artists stop drawing while the other artists continue",()=>{
  assert.ok(next.agents.slice(1).every(agent=>agent.drawStep===1));
  assert.equal(next.tick,1);
 });
+
+test("artists form spontaneous collaborations and sabotage one another",()=>{
+ let state=createCivilisation();
+ for(let i=0;i<12000;i++) state=advanceCivilisation(state);
+ const kinds=new Set((state.events??[]).map(event=>event.kind));
+ assert.ok(kinds.has("collaboration"),"artists should sometimes help a peer");
+ assert.ok(kinds.has("sabotage"),"artists should sometimes vandalise a peer's work");
+ assert.ok((state.events??[]).length<=40);
+ assert.ok((state.events??[]).every(event=>state.agents.some(agent=>agent.id===event.artistId)&&state.agents.some(agent=>agent.id===event.targetId)));
+ assert.ok(state.pixels.some(pixel=>Number.isInteger(pixel.artistId)));
+});
+test("social events are deterministic and part of the saved civilisation state",()=>{
+ let a=createCivilisation(),b=createCivilisation();
+ for(let i=0;i<2400;i++){a=advanceCivilisation(a);b=advanceCivilisation(b);}
+ assert.deepEqual(a.events,b.events);
+ assert.deepEqual(JSON.parse(JSON.stringify(a)).events,a.events);
+});
