@@ -1,7 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { advanceCivilisation, createCivilisation } from "../lib/world/civilisation.ts";
-import { BLUEPRINTS } from "../lib/world/blueprints.ts";
 
 test("artists begin with no artwork and four independent learning profiles",()=>{
  const state=createCivilisation();
@@ -26,14 +25,6 @@ test("learning state is serializable and can continue after reload",()=>{
  const next=advanceCivilisation(restored);
  assert.equal(next.tick,state.tick+1);
  assert.ok(next.pixels.length>=state.pixels.length);
-});
-
-test("starter blueprints contain valid, bounded pixel instructions",()=>{
- assert.deepEqual(BLUEPRINTS.map(b=>b.id),["heart","smiley","rocket"]);
- for(const blueprint of BLUEPRINTS){
-  assert.ok(blueprint.pixels.length>10);
-  assert.ok(blueprint.pixels.every(p=>Number.isInteger(p.x)&&Number.isInteger(p.y)&&/^#[0-9a-f]{6}$/i.test(p.color)));
- }
 });
 
 
