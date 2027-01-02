@@ -1,18 +1,137 @@
 export type CivPixel = { x: number; y: number; color: string };
 export type Motif = "face" | "flower" | "heart" | "landscape" | "spiral";
-export type CivAgent = { id:number; name:string; homeX:number; homeY:number; skill:number; population:number; discoveries:number; drawStep:number; memory:Record<Motif,number>; activeMotif:Motif|null; strokeIndex:number; stroke:CivPixel[]; completed:number; bestReward:number };
-export type CivState = { tick:number; pixels:CivPixel[]; agents:CivAgent[]; learned:Record<string,number> };
-const names=["Mira","Orrin","Tavi","Nox","Edda","Sol"], palette=["#c7f36b","#3985f6","#e65baf","#ffb34d","#55c7ad","#e7e8ef"], motifs:Motif[]=["face","flower","heart","landscape","spiral"];
-const emptyMemory=():Record<Motif,number>=>({face:1,flower:1,heart:1,landscape:1,spiral:1});
-export function createCivilisation():CivState{return{tick:0,pixels:[],agents:names.map((name,id)=>({id,name,homeX:(id%3-1)*72,homeY:(Math.floor(id/3)-.5)*66,skill:1,population:1,discoveries:0,drawStep:0,memory:emptyMemory(),activeMotif:null,strokeIndex:0,stroke:[],completed:0,bestReward:0})),learned:{face:0,flower:0,heart:0,landscape:0,spiral:0}};}
-function line(x1:number,y1:number,x2:number,y2:number,n:number,color:string):CivPixel[]{const a:CivPixel[]=[];for(let i=0;i<=n;i++){const t=i/n;a.push({x:Math.round(x1+(x2-x1)*t),y:Math.round(y1+(y2-y1)*t),color});}return a;}
-function ellipse(cx:number,cy:number,rx:number,ry:number,n:number,color:string):CivPixel[]{const a:CivPixel[]=[];for(let i=0;i<n;i++){const t=i/n*Math.PI*2;a.push({x:Math.round(cx+Math.cos(t)*rx),y:Math.round(cy+Math.sin(t)*ry),color});}return a;}
-function makeMotif(m:Motif,a:CivAgent):CivPixel[]{const x=a.homeX,y=a.homeY,ink=palette[a.id],shade=["#8b6b58","#6d83a8","#9d6689","#a77a45","#4f8d7d","#aeb5c8"][a.id];
- if(m==="face")return[...ellipse(x,y,12,12,48,ink),{x:x-4,y:y-3,color:shade},{x:x+4,y:y-3,color:shade},...ellipse(x,y+3,5,2,18,shade)];
- if(m==="flower"){const p:CivPixel[]=[];for(let k=0;k<6;k++){const t=k*Math.PI/3;p.push(...ellipse(x+Math.round(Math.cos(t)*9),y+Math.round(Math.sin(t)*9),5,5,18,ink));}p.push(...ellipse(x,y,4,4,16,shade),...line(x,y+13,x,y+30,17,shade));return p;}
- if(m==="heart"){const p:CivPixel[]=[];for(let t=0;t<Math.PI*2;t+=Math.PI/36){const hx=16*Math.pow(Math.sin(t),3),hy=13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t);p.push({x:x+Math.round(hx),y:y-Math.round(hy),color:ink});}return p;}
- if(m==="landscape")return[...line(x-24,y+15,x+24,y+15,48,shade),...line(x-22,y+12,x-7,y-9,20,ink),...line(x-7,y-9,x+2,y+5,12,ink),...line(x+2,y+5,x+14,y-13,20,ink),...line(x+14,y-13,x+24,y+12,12,ink),...ellipse(x+15,y-22,4,4,20,shade)];
- const p:CivPixel[]=[];for(let i=0;i<90;i++){const t=i/89*Math.PI*5,r=1+i/89*19;p.push({x:x+Math.round(Math.cos(t)*r),y:y+Math.round(Math.sin(t)*r),color:i%7===0?shade:ink});}return p;}
-function evaluate(m:Motif,stroke:CivPixel[],a:CivAgent):number{const unique=new Set(stroke.map(p=>p.x+":"+p.y)).size,xs=stroke.map(p=>p.x),ys=stroke.map(p=>p.y),w=Math.max(...xs)-Math.min(...xs)+1,h=Math.max(...ys)-Math.min(...ys)+1,density=unique/Math.max(1,w*h),novelty=unique/Math.max(1,stroke.length),symmetry=stroke.filter(p=>stroke.some(q=>q.x===2*a.homeX-p.x&&q.y===p.y)).length/Math.max(1,stroke.length),balance=1-Math.min(1,Math.abs(w-h)/Math.max(w,h));return Math.max(.05,Math.min(1,((m === "face" || m === "heart") ? .52 : .48)+density*.16+symmetry*.12+balance*.08+novelty*.12+(new Set(stroke.map(p=>p.color)).size > 1 ? .08 : 0)));}
-function chooseMotif(a:CivAgent):Motif{if(a.completed%4===3)return motifs[(a.completed+a.id)%motifs.length];return [...motifs].sort((x,y)=>(a.memory[y]??1)-(a.memory[x]??1))[0];}
-export function advanceCivilisation(state:CivState):CivState{const tick=state.tick+1,pixels=new Map(state.pixels.map(p=>[p.x+":"+p.y,p])),learned={...state.learned};const agents=state.agents.map(old=>{const a={...old,memory:{...old.memory},stroke:[...(old.stroke??[])]};if(!a.stroke.length||a.strokeIndex>=a.stroke.length){if(a.stroke.length&&a.activeMotif){const reward=evaluate(a.activeMotif,a.stroke,a);a.memory[a.activeMotif]=Math.max(.15,Math.min(4,(a.memory[a.activeMotif]??1)*.82+reward*.38));a.bestReward=Math.max(a.bestReward,reward);a.completed++;a.discoveries=Object.values(a.memory).filter(v=>v>1.35).length;learned[a.activeMotif]=(learned[a.activeMotif]??0)+1;}a.activeMotif=chooseMotif(a);a.stroke=makeMotif(a.activeMotif,a);a.strokeIndex=0;}const point=a.stroke[a.strokeIndex++];if(point)pixels.set(point.x+":"+point.y,point);a.drawStep++;a.skill=1+Math.floor(a.completed/3)+Math.floor(a.discoveries/2);return a;});const all=Array.from(pixels.values());return{tick,pixels:all.length>12000?all.slice(-12000):all,agents,learned};}
+export type CivAgent = {
+  id: number; name: string; homeX: number; homeY: number; skill: number;
+  population: number; discoveries: number; drawStep: number;
+  memory: Record<Motif, number>; activeMotif: Motif | null;
+  strokeIndex: number; stroke: CivPixel[]; completed: number; bestReward: number;
+};
+export type CivState = { tick: number; pixels: CivPixel[]; agents: CivAgent[]; learned: Record<string, number> };
+
+const names = ["Mira", "Orrin", "Tavi", "Nox", "Edda", "Sol"];
+const palettes = [
+  ["#c7f36b", "#8b6b58", "#f4e6c8", "#f0a5a5"],
+  ["#3985f6", "#6d83a8", "#d9e8ff", "#ffb34d"],
+  ["#e65baf", "#9d6689", "#ffd8e9", "#55c7ad"],
+  ["#ffb34d", "#a77a45", "#f6e4b8", "#e65baf"],
+  ["#55c7ad", "#4f8d7d", "#d7f4e9", "#ffd43b"],
+  ["#e7e8ef", "#aeb5c8", "#6c7186", "#c7f36b"],
+];
+const motifs: Motif[] = ["face", "flower", "heart", "landscape", "spiral"];
+const emptyMemory = (): Record<Motif, number> => ({ face: 1, flower: 1, heart: 1, landscape: 1, spiral: 1 });
+const hash = (n: number) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+const line = (x1: number, y1: number, x2: number, y2: number, n: number, color: string): CivPixel[] => {
+  const out: CivPixel[] = [];
+  for (let i = 0; i <= n; i++) { const t = i / n; out.push({ x: Math.round(x1 + (x2 - x1) * t), y: Math.round(y1 + (y2 - y1) * t), color }); }
+  return out;
+};
+const ellipse = (cx: number, cy: number, rx: number, ry: number, n: number, color: string): CivPixel[] => {
+  const out: CivPixel[] = [];
+  for (let i = 0; i < n; i++) { const t = i / n * Math.PI * 2; out.push({ x: Math.round(cx + Math.cos(t) * rx), y: Math.round(cy + Math.sin(t) * ry), color }); }
+  return out;
+};
+function makeMotif(motif: Motif, agent: CivAgent): CivPixel[] {
+  const x = agent.homeX, y = agent.homeY, [ink, shade, light, accent] = palettes[agent.id];
+  const level = agent.skill, phase = agent.completed, variation = hash(agent.id * 97 + phase * 13);
+  const detail = Math.min(5, Math.floor(level / 2));
+  if (motif === "face") {
+    const radius = 11 + Math.round(variation * 3);
+    const out = [...ellipse(x, y, radius, radius + 1, 64, ink),
+      ...ellipse(x - 4, y - 3, 1 + detail * .2, 2, 8, shade),
+      ...ellipse(x + 4, y - 3, 1 + detail * .2, 2, 8, shade),
+      ...line(x - 4, y + 5, x, y + 7, 3, shade), ...line(x, y + 7, x + 4, y + 5, 3, shade)];
+    if (level >= 3) out.push(...line(x - radius - 2, y - 2, x - radius, y + 5, 7, accent), ...line(x + radius, y + 5, x + radius + 2, y - 2, 7, accent));
+    if (level >= 5) out.push(...ellipse(x, y - radius + 3, radius * .7, 3, 24, shade), { x: x - 5, y: y - 1, color: light }, { x: x + 5, y: y - 1, color: light });
+    return out;
+  }
+  if (motif === "flower") {
+    const petals = 5 + Math.floor(variation * 3), out: CivPixel[] = [];
+    for (let k = 0; k < petals; k++) { const t = k * Math.PI * 2 / petals; out.push(...ellipse(x + Math.round(Math.cos(t) * 9), y + Math.round(Math.sin(t) * 9), 4 + detail * .35, 5 + detail * .3, 22, ink)); }
+    out.push(...ellipse(x, y, 4, 4, 20, accent), ...line(x, y + 13, x + Math.round(variation * 5 - 2), y + 30 + detail, 18, shade));
+    if (level >= 3) out.push(...line(x, y + 20, x - 8, y + 16, 8, light), ...line(x - 8, y + 16, x - 2, y + 23, 8, shade));
+    if (level >= 5) out.push(...line(x, y + 25, x + 9, y + 20, 8, light), ...line(x + 9, y + 20, x + 3, y + 27, 8, shade));
+    return out;
+  }
+  if (motif === "heart") {
+    const out: CivPixel[] = [];
+    for (let t = 0; t < Math.PI * 2; t += Math.PI / 42) {
+      const hx = 16 * Math.pow(Math.sin(t), 3), hy = 13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t);
+      out.push({ x: x + Math.round(hx * (.85 + variation * .2)), y: y - Math.round(hy), color: ink });
+    }
+    if (level >= 3) out.push(...line(x - 5, y - 2, x - 1, y + 5, 7, light), ...line(x - 1, y + 5, x + 3, y + 9, 5, accent));
+    if (level >= 5) out.push(...ellipse(x - 5, y - 7, 2, 2, 10, light), ...ellipse(x + 5, y - 7, 2, 2, 10, light));
+    return out;
+  }
+  if (motif === "landscape") {
+    const horizon = y + 14, peak = 8 + Math.round(variation * 7), out = [
+      ...line(x - 25, horizon, x + 25, horizon, 50, shade),
+      ...line(x - 23, horizon - 2, x - 7, y - peak, 22, ink),
+      ...line(x - 7, y - peak, x + 2, y + 3, 14, ink),
+      ...line(x + 2, y + 3, x + 14, y - peak - 3, 20, ink),
+      ...line(x + 14, y - peak - 3, x + 24, horizon - 2, 15, ink),
+      ...ellipse(x + 16, y - 22, 4 + detail * .35, 4 + detail * .35, 24, accent),
+    ];
+    if (level >= 3) out.push(...line(x - 22, horizon + 4, x - 10, horizon + 4, 12, light), ...line(x + 7, horizon + 5, x + 22, horizon + 5, 15, light));
+    if (level >= 5) out.push(...line(x - 14, y - 4, x - 8, y - 10, 6, light), ...line(x + 4, y - 3, x + 10, y - 10, 7, light));
+    return out;
+  }
+  const out: CivPixel[] = [];
+  const turns = 4 + Math.min(3, Math.floor(level / 2));
+  for (let i = 0; i < 120 + detail * 30; i++) { const t = i / (119 + detail * 30) * Math.PI * 2 * turns, r = 1 + i / (119 + detail * 30) * (17 + detail * 2); out.push({ x: x + Math.round(Math.cos(t) * r), y: y + Math.round(Math.sin(t) * r), color: i % 9 === 0 ? accent : i % 5 === 0 ? shade : ink }); }
+  if (level >= 4) out.push(...ellipse(x, y, 2, 2, 12, light));
+  return out;
+}
+function evaluate(motif: Motif, stroke: CivPixel[], agent: CivAgent): number {
+  if (!stroke.length) return .05;
+  const unique = new Set(stroke.map(p => p.x + ":" + p.y)).size;
+  const xs = stroke.map(p => p.x), ys = stroke.map(p => p.y);
+  const w = Math.max(...xs) - Math.min(...xs) + 1, h = Math.max(...ys) - Math.min(...ys) + 1;
+  const density = unique / Math.max(1, w * h), novelty = unique / Math.max(1, stroke.length);
+  const mirrored = new Set(stroke.map(p => p.x + ":" + p.y));
+  let symmetryHits = 0;
+  for (const p of stroke) if (mirrored.has((2 * agent.homeX - p.x) + ":" + p.y)) symmetryHits++;
+  const symmetry = symmetryHits / stroke.length, balance = 1 - Math.min(1, Math.abs(w - h) / Math.max(w, h));
+  const detailBonus = Math.min(.12, new Set(stroke.map(p => p.color)).size * .025);
+  const shapeBias = motif === "landscape" || motif === "spiral" ? .04 : .08;
+  return Math.max(.05, Math.min(1, .38 + density * .16 + symmetry * .12 + balance * .08 + novelty * .12 + detailBonus + shapeBias));
+}
+function chooseMotif(agent: CivAgent): Motif {
+  // Occasionally explore a less familiar subject; otherwise revisit the most rewarding study.
+  if (agent.completed % 3 === 2) return motifs[(agent.completed * 2 + agent.id) % motifs.length];
+  return [...motifs].sort((a, b) => (agent.memory[b] ?? 1) - (agent.memory[a] ?? 1))[0];
+}
+export function createCivilisation(): CivState {
+  return { tick: 0, pixels: [], agents: names.map((name, id) => ({
+    id, name, homeX: (id % 3 - 1) * 72, homeY: (Math.floor(id / 3) - .5) * 66,
+    skill: 1, population: 1, discoveries: 0, drawStep: 0, memory: emptyMemory(),
+    activeMotif: null, strokeIndex: 0, stroke: [], completed: 0, bestReward: 0,
+  })), learned: { face: 0, flower: 0, heart: 0, landscape: 0, spiral: 0 } };
+}
+export function advanceCivilisation(state: CivState): CivState {
+  const tick = state.tick + 1, pixels = new Map(state.pixels.map(p => [p.x + ":" + p.y, p]));
+  const learned = { ...state.learned };
+  const agents = state.agents.map(previous => {
+    const agent = { ...previous, memory: { ...previous.memory }, stroke: [...(previous.stroke ?? [])] };
+    if (!agent.stroke.length || agent.strokeIndex >= agent.stroke.length) {
+      if (agent.stroke.length && agent.activeMotif) {
+        const reward = evaluate(agent.activeMotif, agent.stroke, agent);
+        const prior = agent.memory[agent.activeMotif] ?? 1;
+        agent.memory[agent.activeMotif] = Math.max(.15, Math.min(4, prior * .72 + reward * .48));
+        agent.bestReward = Math.max(agent.bestReward, reward);
+        agent.completed++;
+        agent.discoveries = Object.values(agent.memory).filter(value => value > 1.35).length;
+        learned[agent.activeMotif] = (learned[agent.activeMotif] ?? 0) + 1;
+      }
+      agent.activeMotif = chooseMotif(agent);
+      agent.stroke = makeMotif(agent.activeMotif, agent);
+      agent.strokeIndex = 0;
+    }
+    const point = agent.stroke[agent.strokeIndex++];
+    if (point) pixels.set(point.x + ":" + point.y, point);
+    agent.drawStep++;
+    agent.skill = 1 + Math.floor(agent.completed / 3) + Math.floor(agent.discoveries / 2);
+    return agent;
+  });
+  const all = Array.from(pixels.values());
+  return { tick, pixels: all.length > 12000 ? all.slice(-12000) : all, agents, learned };
+}
