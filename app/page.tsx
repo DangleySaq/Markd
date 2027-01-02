@@ -53,6 +53,7 @@ export default function Home() {
     const key = point.x + ":" + point.y;
     pixelsRef.current.set(key, point);
     setPixels(Array.from(pixelsRef.current.values()));
+    setPixelCount(pixelsRef.current.size);
   }, []);
 
   const loadVisibleChunks = useCallback(async () => {
@@ -87,7 +88,7 @@ export default function Home() {
       pixelsRef.current = next;
       setPixels(Array.from(next.values()));
       setLoadedChunks(chunks.length);
-      setPixelCount(chunks.reduce((sum, chunk) => sum + (chunk.pixels?.length ?? 0), 0));
+      setPixelCount(next.size);
     } catch (error) {
       setWorldError(error instanceof Error ? error.message : "Could not connect to the shared world.");
     } finally { setWorldBusy(false); }
@@ -113,7 +114,6 @@ export default function Home() {
     const channel = supabase.channel("markd-pixels-" + mode).on("postgres_changes", { event: "INSERT", schema: "public", table: "world_changes", filter: "world=eq." + mode }, payload => {
       const row = payload.new as { x: number; y: number; color: string };
       putLocal({ x: row.x, y: row.y, color: row.color });
-      setPixelCount(v => v + 1);
     }).subscribe();
     return () => { void supabase.removeChannel(channel); };
   }, [supabase, mode, putLocal]);
@@ -172,7 +172,6 @@ export default function Home() {
       return;
     }
     putLocal({ ...p, color });
-    setPixelCount(v => v + 1);
     setWorldError("");
   }
 
@@ -188,7 +187,7 @@ export default function Home() {
     if (pointer.current.panning) {
       setOffset(v => ({ x: v.x + e.clientX - pointer.current.lastX, y: v.y + e.clientY - pointer.current.lastY }));
       pointer.current.lastX = e.clientX; pointer.current.lastY = e.clientY;
-    } else if (e.buttons === 1 && tool === "draw") void paint(e);
+    }
   }
   function onPointerUp() { pointer.current.down = false; pointer.current.panning = false; setDragging(false); }
   function onWheel(e: WheelEvent<HTMLCanvasElement>) {
