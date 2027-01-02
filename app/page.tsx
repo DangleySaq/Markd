@@ -75,10 +75,9 @@ export default function Home() {
   const [pixelCount, setPixelCount] = useState(0);
   const [loadedChunks, setLoadedChunks] = useState(0);
   const supabase = useMemo(() => getSupabase(), []);
-  const blueprintProgress = useMemo(() => {
-    if (!activeBlueprint || !blueprintOrigin) return 0;
-    return activeBlueprint.pixels.filter(pixel => pixelsRef.current.get((blueprintOrigin.x + pixel.x) + ":" + (blueprintOrigin.y + pixel.y))?.color === pixel.color).length;
-  }, [activeBlueprint, blueprintOrigin, pixelRevision]);
+  const blueprintProgress = activeBlueprint && blueprintOrigin
+    ? activeBlueprint.pixels.filter(pixel => pixelsRef.current.get((blueprintOrigin.x + pixel.x) + ":" + (blueprintOrigin.y + pixel.y))?.color === pixel.color).length
+    : 0;
 
   const putLocal = useCallback((point: Point) => {
     const key = point.x + ":" + point.y;
