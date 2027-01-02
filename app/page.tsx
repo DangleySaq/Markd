@@ -27,6 +27,7 @@ export default function Home() {
   const pointerPositions = useRef(new Map<number, { x: number; y: number }>());
   const pinch = useRef<PinchState | null>(null);
   const pixelsRef = useRef(new Map<string, Point>());
+  const pixelsByChunk = useRef(new Map<string, Map<string, Point>>());
   const liveOverrides = useRef(new Map<string, Point>());
   const pendingPlacements = useRef(new Set<string>());
   const lastPainted = useRef<string | null>(null);
@@ -38,7 +39,7 @@ export default function Home() {
   const [color, setColor] = useState(COLORS[0]);
   const [zoom, setZoom] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
-  const [pixels, setPixels] = useState<Point[]>([]);
+  const [pixelRevision, setPixelRevision] = useState(0);
   const [botPixels, setBotPixels] = useState<Point[]>([]);
   const [tool, setTool] = useState<Tool>("draw");
   const [showWarning, setShowWarning] = useState(false);
@@ -65,12 +66,16 @@ export default function Home() {
   const putLocal = useCallback((point: Point) => {
     const key = point.x + ":" + point.y;
     pixelsRef.current.set(key, point);
+    const chunkKey = Math.floor(point.x / CHUNK) + ":" + Math.floor(point.y / CHUNK);
+    let chunk = pixelsByChunk.current.get(chunkKey);
+    if (!chunk) { chunk = new Map<string, Point>(); pixelsByChunk.current.set(chunkKey, chunk); }
+    chunk.set(key, point);
     liveOverrides.current.set(key, point);
     if (liveOverrides.current.size > 12000) {
       const oldest = liveOverrides.current.keys().next().value;
       if (oldest) liveOverrides.current.delete(oldest);
     }
-    setPixels(Array.from(pixelsRef.current.values()));
+    setPixelRevision(v => v + 1);
     setPixelCount(pixelsRef.current.size);
   }, []);
 
@@ -114,8 +119,16 @@ export default function Home() {
       }
       // Reapply realtime/local changes that arrived while these snapshots were in flight.
       for (const [key, point] of liveOverrides.current) next.set(key, point);
+      const nextByChunk = new Map<string, Map<string, Point>>();
+      for (const [key, point] of next) {
+        const chunkKey = Math.floor(point.x / CHUNK) + ":" + Math.floor(point.y / CHUNK);
+        let chunk = nextByChunk.get(chunkKey);
+        if (!chunk) { chunk = new Map<string, Point>(); nextByChunk.set(chunkKey, chunk); }
+        chunk.set(key, point);
+      }
       pixelsRef.current = next;
-      setPixels(Array.from(next.values()));
+      pixelsByChunk.current = nextByChunk;
+      setPixelRevision(v => v + 1);
       setLoadedChunks(chunks.length);
       setPixelCount(next.size);
     } catch (error) {
@@ -150,8 +163,9 @@ export default function Home() {
 
   useEffect(() => {
     pixelsRef.current.clear();
+    pixelsByChunk.current.clear();
     liveOverrides.current.clear();
-    setPixels([]);
+    setPixelRevision(v => v + 1);
     setPixelCount(0);
     setLoadedChunks(0);
   }, [mode]);
@@ -214,7 +228,13 @@ export default function Home() {
           }
         }
       };
-      drawPoints(pixels);
+      const visible = visibleChunkBounds({ width: rect.width, height: rect.height }, { zoom, offsetX: offset.x, offsetY: offset.y }, CELL, 0);
+      for (let cy = visible.minY; cy <= visible.maxY; cy++) {
+        for (let cx = visible.minX; cx <= visible.maxX; cx++) {
+          const chunk = pixelsByChunk.current.get(cx + ":" + cy);
+          if (chunk) drawPoints(chunk.values());
+        }
+      }
       drawPoints(botPixels, true);
 
       if (cell >= 5) {
@@ -236,7 +256,7 @@ export default function Home() {
     const observer = new ResizeObserver(schedule);
     observer.observe(stage);
     return () => { cancelAnimationFrame(frame); observer.disconnect(); };
-  }, [pixels, botPixels, zoom, offset.x, offset.y]);
+  }, [pixelRevision, botPixels, zoom, offset.x, offset.y]);
 
   async function paintAt(point: { x: number; y: number }) {
     const key = point.x + ":" + point.y;
