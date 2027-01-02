@@ -31,10 +31,9 @@ function drawingStroke(agent:CivAgent, step:number): CivPixel[] {
   if(stage===0){
     const face=ellipse(x,y,13,13,52,ink);
     if(local<52)return [face[local]];
-    if(local<56)return [{x:x+(local-54)*6,y:y-4,color:ink}];
-    if(local<60)return [{x:x+(local-58)*6,y:y-4,color:ink}];
+    if(local<54)return [{x:x+(local===52?-5:5),y:y-4,color:ink}];
     const mouth=ellipse(x,y+3,6,3,24,ink);
-    return [mouth[(local-60)%mouth.length]];
+    return [mouth[(local-54)%mouth.length]];
   }
   // They discover expression, hair and facial structure.
   if(stage===1){
