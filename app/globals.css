@@ -76,3 +76,16 @@
 .civilisation-stats{display:flex;flex-wrap:wrap;gap:7px;margin:4px 0 12px}
 .civilisation-stats b{padding:7px 8px;border-radius:7px;background:#272d25;color:#d9e8c3;font:9px var(--mono)}
 @media(max-width:700px){.civilisation-panel{top:54px;right:8px;width:min(310px,calc(100% - 16px));max-height:calc(100% - 115px);overflow:auto}}
+
+/* Blueprint studio */
+.blueprint-panel{border-color:#6682bb88}
+.blueprint-panel .bot-lab-heading{color:#a9c7ff}
+.blueprint-list{display:grid;gap:7px;margin:12px 0}
+.blueprint-list button{display:grid;gap:4px;text-align:left;padding:11px;border:1px solid #ffffff16;border-radius:9px;background:#252833;color:#f2f3f6}
+.blueprint-list button:hover{border-color:#86a9e9;background:#2c3342}
+.blueprint-list b,.blueprint-current b{font-size:12px}
+.blueprint-list small,.blueprint-current small{font-size:10px;line-height:1.5;color:#a4a9b6}
+.blueprint-current{display:grid;gap:5px;margin:13px 0;padding:11px;border-radius:9px;background:#252833}
+.blueprint-progress{display:grid;gap:8px;margin:12px 0;color:#cbd7ed;font:10px var(--mono)}
+.blueprint-progress>div{height:7px;border-radius:99px;background:#363b49;overflow:hidden}
+.blueprint-progress i{display:block;height:100%;border-radius:99px;background:#9bbcff;transition:width .2s ease}
