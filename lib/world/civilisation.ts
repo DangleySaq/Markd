@@ -11,15 +11,13 @@ export type CivAgent = {
 export type CivEvent = { id: number; tick: number; artistId: number; targetId: number; kind: "collaboration" | "sabotage"; text: string };
 export type CivState = { tick: number; layoutVersion?: number; pixels: CivPixel[]; agents: CivAgent[]; learned: Record<string, number>; events?: CivEvent[] };
 
-const names = ["Mira", "Orrin", "Tavi", "Nox", "Edda", "Sol"];
-const styles: ArtistStyle[] = ["organic", "geometric", "dreamlike", "bold", "ornate", "minimal"];
+const names = ["Mira", "Orrin", "Tavi", "Nox"];
+const styles: ArtistStyle[] = ["organic", "geometric", "dreamlike", "bold"];
 const palettes = [
   ["#c7f36b", "#8b6b58", "#f4e6c8", "#f0a5a5"],
   ["#3985f6", "#6d83a8", "#d9e8ff", "#ffb34d"],
   ["#e65baf", "#9d6689", "#ffd8e9", "#55c7ad"],
   ["#ffb34d", "#a77a45", "#f6e4b8", "#e65baf"],
-  ["#55c7ad", "#4f8d7d", "#d7f4e9", "#ffd43b"],
-  ["#e7e8ef", "#aeb5c8", "#6c7186", "#c7f36b"],
 ];
 const motifs: Motif[] = ["face", "flower", "heart", "landscape", "spiral", "story"];
 const emptyMemory = (): Record<Motif, number> => ({ face: 1, flower: 1, heart: 1, landscape: 1, spiral: 1, story: 1 });
@@ -166,8 +164,8 @@ function chooseMotif(agent: CivAgent): Motif {
   return [...motifs].sort((a, b) => (agent.memory[b] ?? 1) - (agent.memory[a] ?? 1))[0];
 }
 export function createCivilisation(): CivState {
-  return { tick: 0, layoutVersion: 4, pixels: [], events: [], agents: names.map((name, id) => ({
-    id, name, style: styles[id], homeX: (id % 3 - 1) * 190, homeY: (Math.floor(id / 3) - .5) * 175,
+  return { tick: 0, layoutVersion: 5, pixels: [], events: [], agents: names.map((name, id) => ({
+    id, name, style: styles[id], homeX: (id % 2 === 0 ? -115 : 115), homeY: (Math.floor(id / 2) === 0 ? -105 : 105),
     skill: 1, population: 1, discoveries: 0, drawStep: 0, memory: emptyMemory(),
     activeMotif: null, strokeIndex: 0, stroke: [], completed: 0, bestReward: 0,
   })), learned: { face: 0, flower: 0, heart: 0, landscape: 0, spiral: 0, story: 0 } };
@@ -218,8 +216,8 @@ export function advanceCivilisation(state: CivState): CivState {
           agent.socialTarget = peer?.id ?? null;
         }
         // Move to a fresh study pad inside this artist's own studio. Old work stays untouched.
-        const baseX = (agent.id % 3 - 1) * 190;
-        const baseY = (Math.floor(agent.id / 3) - .5) * 175;
+        const baseX = (agent.id % 2 === 0 ? -115 : 115);
+        const baseY = (Math.floor(agent.id / 2) === 0 ? -105 : 105);
         agent.homeX = baseX;
         agent.homeY = baseY + agent.completed * 82;
         agent.discoveries = Object.values(agent.memory).filter(value => value > 1.35).length;
@@ -238,5 +236,5 @@ export function advanceCivilisation(state: CivState): CivState {
     return agent;
   });
   const all = Array.from(pixels.values());
-  return { tick, layoutVersion: 4, pixels: all.length > 12000 ? all.slice(-12000) : all, agents, learned, events: events.slice(-40) };
+  return { tick, layoutVersion: 5, pixels: all.length > 12000 ? all.slice(-12000) : all, agents, learned, events: events.slice(-40) };
 }
