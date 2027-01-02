@@ -118,3 +118,22 @@
 
 .artist-roster{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:11px 0}.artist-roster article{min-width:0;padding:9px;border:1px solid #ffffff13;border-radius:8px;background:#20232b}.artist-roster header{display:flex;align-items:center;gap:6px}.artist-roster header b{font-size:10px}.artist-roster header small{margin-left:auto;color:#9da3ad;font:8px var(--mono);text-transform:uppercase}.artist-roster article>span,.artist-roster footer{display:block;margin-top:6px;color:#c4c9d1;font-size:9px;text-transform:capitalize}.artist-roster footer{color:#858c98;font:8px var(--mono)}
 @media(max-width:360px){.artist-roster{grid-template-columns:1fr}}
+
+/* Immersive artist viewing and individual studio controls */
+.immersive-toggle-wrap{position:absolute;z-index:12;top:12px;right:12px;pointer-events:none}
+.immersive-toggle{pointer-events:auto;display:flex;align-items:center;gap:9px;padding:9px 12px;border:1px solid #ffffff22;border-radius:9px;background:rgba(25,27,35,.88);backdrop-filter:blur(14px);color:#dce9c5;font-size:10px;font-weight:700;box-shadow:0 6px 24px #0006}
+.immersive-toggle span{display:grid;place-items:center;width:18px;height:18px;border-radius:5px;background:#ffffff12;color:#aeb99b;font:10px var(--mono)}
+.artist-card-actions{display:flex;gap:5px;margin-top:8px}
+.artist-card-actions button{flex:1;min-height:28px;border:1px solid #ffffff18;border-radius:6px;background:#292d35;color:#cbd6b8;font-size:9px;font-weight:700}
+.artist-card-actions button:hover{border-color:#9dbb67;color:#e1f5b5}
+.app-shell.immersive .topbar,.app-shell.immersive .bottombar{display:none}
+.app-shell.immersive .canvas-stage{position:fixed;inset:0;z-index:30}
+.app-shell.immersive .canvas-stage>:not(canvas):not(.immersive-toggle-wrap){display:none!important}
+.app-shell.immersive .immersive-toggle-wrap{top:env(safe-area-inset-top,12px);right:env(safe-area-inset-right,12px)}
+.app-shell.immersive .immersive-toggle{opacity:.28;transition:opacity .2s}
+.app-shell.immersive .immersive-toggle:hover,.app-shell.immersive .immersive-toggle:focus-visible{opacity:1}
+@media(max-width:700px){
+ .immersive-toggle-wrap{top:8px;right:8px}
+ .immersive-toggle{padding:8px 10px;font-size:9px}
+ .artist-card-actions button{min-height:34px}
+}
