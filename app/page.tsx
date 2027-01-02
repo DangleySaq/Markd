@@ -10,7 +10,7 @@ import {
 import type { User } from "@supabase/supabase-js";
 import { getSupabase } from "../lib/supabase/browser";
 import { getTestBotPixel } from "../lib/world/bots";
-import { gridLineStart, offsetForAnchor, screenToWorld, screenToWorldFloat, visibleChunkBounds, worldToScreen } from "../lib/world/view";
+import { gridLineStart, offsetForAnchor, screenToWorld, screenToWorldFloat, visibleChunkBounds } from "../lib/world/view";
 
 type Mode = "controlled" | "anarchy";
 type Tool = "draw" | "erase" | "pan";
@@ -34,6 +34,7 @@ export default function Home() {
   const botMap = useRef(new Map<string, Point>());
   const botTick = useRef(0);
   const sessionKey = useRef<string | null>(null);
+  const cursorFrame = useRef(0);
 
   const [mode, setMode] = useState<Mode>("controlled");
   const [color, setColor] = useState(COLORS[0]);
@@ -216,14 +217,15 @@ export default function Home() {
       // Draw pixels first. The grid is derived from the exact same world origin.
       const drawPoints = (items: Iterable<Point>, isBot = false) => {
         for (const point of items) {
-          const screen = worldToScreen(point, { width: rect.width, height: rect.height }, { zoom, offsetX: offset.x, offsetY: offset.y }, CELL);
-          if (screen.x > -cell && screen.y > -cell && screen.x < rect.width && screen.y < rect.height) {
+          const screenX = originX + point.x * cell;
+          const screenY = originY + point.y * cell;
+          if (screenX > -cell && screenY > -cell && screenX < rect.width && screenY < rect.height) {
             ctx.fillStyle = point.color;
-            ctx.fillRect(screen.x, screen.y, cell + 0.15, cell + 0.15);
+            ctx.fillRect(screenX, screenY, cell + 0.15, cell + 0.15);
             if (isBot && cell >= 8) {
               ctx.strokeStyle = "rgba(255,255,255,.65)";
               ctx.lineWidth = 1;
-              ctx.strokeRect(screen.x + 1, screen.y + 1, cell - 2, cell - 2);
+              ctx.strokeRect(screenX + 1, screenY + 1, cell - 2, cell - 2);
             }
           }
         }
@@ -332,7 +334,8 @@ export default function Home() {
   function onPointerMove(e: ReactPointerEvent<HTMLCanvasElement>) {
     const rect = e.currentTarget.getBoundingClientRect();
     const local = { x: e.clientX - rect.left, y: e.clientY - rect.top };
-    setCursorCoord(screenToWorld(local, { width: rect.width, height: rect.height }, { zoom, offsetX: offset.x, offsetY: offset.y }, CELL));
+    const nextCursor = screenToWorld(local, { width: rect.width, height: rect.height }, { zoom, offsetX: offset.x, offsetY: offset.y }, CELL);
+    if (!cursorFrame.current) cursorFrame.current = requestAnimationFrame(() => { setCursorCoord(nextCursor); cursorFrame.current = 0; });
     if (pointerPositions.current.has(e.pointerId)) pointerPositions.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
     if (pointerPositions.current.size >= 2 && pinch.current) {
