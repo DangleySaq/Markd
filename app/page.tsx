@@ -41,7 +41,7 @@ export default function Home() {
 
   const [mode, setMode] = useState<Mode>("controlled");
   const [color, setColor] = useState(COLORS[0]);
-  const [zoom, setZoom] = useState(1);
+  const [zoom, setZoom] = useState(0.16);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [pixelRevision, setPixelRevision] = useState(0);
   const [botPixels, setBotPixels] = useState<Point[]>([]);
@@ -52,7 +52,7 @@ export default function Home() {
   const [showBotLab, setShowBotLab] = useState(false);
   const [botLabAllowed, setBotLabAllowed] = useState(false);
   const [botRunning, setBotRunning] = useState(false);
-  const [civilisationMode, setCivilisationMode] = useState(false);
+  const [civilisationMode, setCivilisationMode] = useState(true);
   const [showBlueprints, setShowBlueprints] = useState(false);
   const [activeBlueprint, setActiveBlueprint] = useState<Blueprint | null>(null);
   const [blueprintOrigin, setBlueprintOrigin] = useState<{x:number;y:number} | null>(null);
@@ -61,7 +61,7 @@ export default function Home() {
   const [showCivilisationPanel, setShowCivilisationPanel] = useState(true);
   const [immersiveMode, setImmersiveMode] = useState(false);
   const [civilisationTick, setCivilisationTick] = useState(0);
-  const [civilisationPopulation, setCivilisationPopulation] = useState(6);
+  const [civilisationPopulation, setCivilisationPopulation] = useState(4);
   const [dragging, setDragging] = useState(false);
   const [cursorCoord, setCursorCoord] = useState({ x: 0, y: 0 });
   const [user, setUser] = useState<User | null>(null);
@@ -511,7 +511,7 @@ export default function Home() {
       const saved = localStorage.getItem("markd-civilisation-v1");
       if (saved) {
         const parsed = JSON.parse(saved) as CivState;
-        if (parsed.layoutVersion === 4 && Number.isSafeInteger(parsed.tick) && Array.isArray(parsed.pixels) && Array.isArray(parsed.agents) && parsed.agents.length === 6 && parsed.agents.every(agent => Number.isSafeInteger(agent.drawStep) && !!agent.memory && Array.isArray(agent.stroke) && Number.isSafeInteger(agent.strokeIndex))) civilisation.current = parsed;
+        if (parsed.layoutVersion === 5 && Number.isSafeInteger(parsed.tick) && Array.isArray(parsed.pixels) && Array.isArray(parsed.agents) && parsed.agents.length === 4 && parsed.agents.every(agent => Number.isSafeInteger(agent.drawStep) && !!agent.memory && Array.isArray(agent.stroke) && Number.isSafeInteger(agent.strokeIndex))) civilisation.current = parsed;
       }
     } catch { /* start fresh */ }
     setBotPixels(civilisation.current.pixels);
@@ -572,7 +572,7 @@ export default function Home() {
     civilisation.current = createCivilisation();
     setBotPixels([]);
     setCivilisationTick(0);
-    setCivilisationPopulation(6);
+    setCivilisationPopulation(4);
     try { localStorage.removeItem("markd-civilisation-v1"); } catch { /* optional storage */ }
   }
 
@@ -601,84 +601,44 @@ export default function Home() {
   }
 
   return (
-    <main className={immersiveMode && civilisationMode ? "app-shell immersive" : "app-shell"}>
-      <header className="topbar">
-        <a className="brand" href="#"><span className="brand-mark"><i/><i/><i/><i/></span><span>markd<span className="brand-dot">.</span></span></a>
-        <div className="world-switch" style={civilisationMode ? {opacity:.35,pointerEvents:"none"} : undefined}>
-          <button className={mode === "controlled" ? "world-option active" : "world-option"} onClick={() => changeMode("controlled")}><Shield size={14}/> Controlled</button>
-          <button className={mode === "anarchy" ? "world-option active anarchy-active" : "world-option"} onClick={() => changeMode("anarchy")}><Swords size={14}/> Anarchy</button>
-        </div>
-        <div className="top-actions">
-          <div className="online"><span/> {online} here</div>
-          {<button className="bot-lab-toggle" onClick={() => { if (civilisationMode) { setCivilisationMode(false); setBotPixels([]); } else enterCivilisation(); }}><Bot size={15}/>{civilisationMode ? "Exit civilisation" : "Civilisation"}</button>}{botLabAllowed && !civilisationMode && <button className="bot-lab-toggle" onClick={() => setShowBotLab(v => !v)}><Bot size={15}/> Bot lab</button>}
-          <button className="icon-button" onClick={() => setShowHelp(true)} aria-label="Help"><CircleHelp size={18}/></button>
-          {user ? <button className="account-button" onClick={() => void signOut()} title="Sign out"><LogOut size={15}/><span>Sign out</span></button> : <button className="account-button" onClick={() => setShowAuth(true)}><LogIn size={15}/><span>Sign in</span></button>}
+    <main className={immersiveMode ? "app-shell ai-app immersive" : "app-shell ai-app"}>
+      <header className="ai-topbar">
+        <div className="ai-brand"><span className="ai-brand-mark"><i/><i/><i/><i/></span><b>MARKD<span>.</span></b><small>ARTIFICIAL LIFE EXPERIMENT</small></div>
+        <div className="ai-live"><i/> SIMULATION LIVE <span>·</span> {civilisationTick.toLocaleString()} CYCLES</div>
+        <div className="ai-header-actions">
+          <button onClick={() => setCivilisationRunning(v => !v)}>{civilisationRunning ? <Pause size={15}/> : <Play size={15}/>} {civilisationRunning ? "PAUSE" : "RESUME"}</button>
+          <button className="ai-hide-button" onClick={() => setImmersiveMode(v => !v)}>{immersiveMode ? "SHOW UI" : "HIDE UI"}</button>
         </div>
       </header>
-
-      <section className="canvas-stage" ref={wrapRef}>
+      <section className="canvas-stage ai-stage" ref={wrapRef}>
         <canvas ref={canvasRef} className={dragging ? "world-canvas grabbing" : "world-canvas"}
           onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp}
           onPointerCancel={onPointerUp} onLostPointerCapture={onPointerUp}
           onContextMenu={e => e.preventDefault()} onWheel={onWheel}/>
-        <div className="stage-vignette"/>
-        <div className="immersive-toggle-wrap"><button className="immersive-toggle" onClick={() => setImmersiveMode(v => !v)} aria-label={immersiveMode ? "Show interface" : "Hide interface"}>{immersiveMode ? "Show controls" : "Hide UI"} <span>{immersiveMode ? "H" : "H"}</span></button></div>
-        <div className="coordinates"><span className="live-dot"/> {worldBusy ? "SYNCING" : "LIVE WORLD"} <b>·</b> X: {cursorCoord.x}, Y: {cursorCoord.y}</div>
-        <div className="world-title"><span className="eyebrow">{civilisationMode ? "A WORLD THAT LEARNS TO DRAW" : mode === "controlled" ? "THE COLLABORATIVE WORLD" : "NO RULES. NO OWNERS."}</span><h1>{civilisationMode ? "Artists, evolving." : mode === "controlled" ? "Make your mark." : "Leave it all behind."}</h1><p>{civilisationMode ? "They begin with simple studies, then learn to build tiny scenes with layers, light and detail." : mode === "controlled" ? "A little pixel. A little piece of the internet." : "Anything goes. Nothing is yours for long."}</p></div>
-
-        <div className="tool-palette">
-          <div className="tool-row">
-            <button className={tool === "draw" ? "tool active-tool" : "tool"} onClick={() => setTool("draw")} title="Draw" aria-label="Draw"><MousePointer2 size={17}/></button>
-            <button className="tool tool-disabled" disabled title="Shared erasing is coming soon" aria-label="Erase, coming soon"><X size={17}/></button>
-            <button className={tool === "pan" ? "tool active-tool" : "tool"} onClick={() => setTool("pan")} title="Pan canvas" aria-label="Pan canvas"><Move size={17}/></button>
-            <span className="tool-divider"/>
-            <button className="tool" onClick={() => zoomAt(zoom * 1.2)} title="Zoom in" aria-label="Zoom in"><Plus size={17}/></button>
-            <button className="tool" onClick={() => zoomAt(zoom / 1.2)} title="Zoom out" aria-label="Zoom out"><Minus size={17}/></button>
-            <button className="tool" onClick={() => { setZoom(1); setOffset({ x: 0, y: 0 }); }} title="Reset view" aria-label="Reset view"><RotateCcw size={16}/></button>
-          </div>
-          <div className="color-row">{COLORS.map(c => <button key={c} className={color === c ? "swatch selected" : "swatch"} style={{ background: c }} onClick={() => { setColor(c); setTool("draw"); }} aria-label={"Select " + c}/>)}</div>
-          <div className="palette-foot"><span><span className="selected-color" style={{ background: color }}/>{tool === "erase" ? "Eraser selected" : tool === "pan" ? "Pan selected" : "Your colour"}</span><span>{Math.round(zoom * 100)}%</span></div>
+        <div className="ai-canvas-label"><span>THE OBSERVATION ROOM</span><b>Four minds. One evolving world.</b><small>Watch what happens when creativity is left alone.</small></div>
+        <div className="ai-zoom-controls">
+          <button onClick={() => zoomAt(zoom * 1.25)} aria-label="Zoom in"><Plus size={16}/></button>
+          <button onClick={() => zoomAt(zoom / 1.25)} aria-label="Zoom out"><Minus size={16}/></button>
+          <button onClick={() => { setZoom(0.16); setOffset({x:0,y:0}); }} aria-label="Fit all artists"><Grid2X2 size={15}/></button>
         </div>
-
-        <div className="zoom-hint">{civilisationMode ? "Watch them draw · drag to explore · pinch to zoom" : "Drag to draw · Select pan to move · Pinch to zoom"}</div>
-        {activeBlueprint && blueprintOrigin && !civilisationMode && <div className="blueprint-progress-float"><b>{activeBlueprint.name}</b><span>{blueprintProgress} / {activeBlueprint.pixels.length} pixels</span><button onClick={() => { setActiveBlueprint(null); setBlueprintOrigin(null); }}>Finish guide</button></div>}
-        <div className="side-stats">
-          <div><span className="stat-icon"><Grid2X2 size={15}/></span><div><b>{pixelCount.toLocaleString()}</b><small>LOADED PIXELS</small></div></div>
-          <div><span className="stat-icon"><Users size={15}/></span><div><b>{online}</b><small>IN THIS WORLD</small></div></div>
-          {botPixels.length > 0 && <div><span className="stat-icon"><Bot size={15}/></span><div><b>{botPixels.length.toLocaleString()}</b><small>{civilisationMode ? "ARTWORK PIXELS" : "LOCAL BOT PIXELS"}</small></div></div>}{civilisationMode && <div><span className="stat-icon"><Users size={15}/></span><div><b>{civilisationPopulation}</b><small>COMBINED SKILL</small></div></div>}
-        </div>
-        <div className="mode-badge"><span className={civilisationMode ? "mode-dot" : mode === "controlled" ? "mode-dot" : "mode-dot danger"}/>{civilisationMode ? "ARTIST MODE" : mode === "controlled" ? "CONTROLLED MODE" : "ANARCHY MODE"}</div>
-
-        {civilisationMode && !showCivilisationPanel && <button className="bot-lab-toggle civilisation-reopen" onClick={() => setShowCivilisationPanel(true)}><Bot size={15}/> Artist studio</button>}
-        {civilisationMode && showCivilisationPanel && <aside className="bot-lab-panel civilisation-panel">
-          <div className="bot-lab-heading"><span><Bot size={16}/> THE LITTLE ART STUDIO</span><button onClick={() => setShowCivilisationPanel(false)} aria-label="Hide artist studio"><X size={15}/></button></div>
-          <p>They just draw. They learn individual motifs, combine them into layered little scenes, and clean up duplicate or stray marks as they draw. Every pixel stays in this private art world.</p>
-          <div className="artist-roster">{civilisation.current.agents.map(agent => <article key={agent.id}><header><i className="bot-dot" style={{background:["#c7f36b","#3985f6","#e65baf","#ffb34d","#55c7ad","#e7e8ef"][agent.id]}}/><b>{agent.name}</b><small>{agent.style ?? ["organic","geometric","dreamlike","bold","ornate","minimal"][agent.id]}</small></header><span>Lv {agent.skill} · {agent.activeMotif ?? "choosing study"}{agent.paused ? " · paused" : ""}</span><footer>{agent.completed} studies · best {Math.round(agent.bestReward*100)}%</footer><div className="artist-card-actions"><button onClick={() => setArtistPaused(agent.id, !agent.paused)}>{agent.paused ? "Resume" : "Pause"}</button><button onClick={() => focusArtist(agent.id)}>Focus</button></div></article>)}</div>
-          <div className="civilisation-stats"><b>Era {Math.floor(civilisationTick/120)+1}</b><b>{civilisationTick.toLocaleString()} turns</b><b>{civilisation.current.agents.reduce((sum,a)=>sum+a.discoveries,0)} discoveries</b><b>{civilisation.current.agents.reduce((sum,a)=>sum+a.completed,0)} studies</b></div>
-          <div className="artist-social-feed"><header><b>STUDIO DRAMA</b><small>{(civilisation.current.events ?? []).length} recent events</small></header>{(civilisation.current.events ?? []).slice(-5).reverse().map(event => <p key={event.id} className={event.kind}><span>{event.kind === "collaboration" ? "✦" : "⚑"}</span>{event.text}</p>)}{!(civilisation.current.events ?? []).length && <p className="social-empty">They are keeping to themselves... for now.</p>}</div>
-          <div className="bot-actions"><button onClick={() => setCivilisationRunning(v => !v)}>{civilisationRunning ? <Pause size={14}/> : <Play size={14}/>} {civilisationRunning ? "Pause drawing" : "Resume drawing"}</button><button onClick={exportCivilisationArtwork} disabled={!civilisation.current.pixels.length}><ArrowDownLeft size={14}/> Export PNG</button><button onClick={resetCivilisation}><Trash2 size={14}/> Reset</button></div>
-          <div className="artist-speed" aria-label="Drawing speed">All artists speed {([1,2,4] as const).map(speed => <button key={speed} className={civilisationSpeed === speed ? "selected" : ""} onClick={() => setCivilisationSpeed(speed)}>{speed}×</button>)}</div>
-          <small>Autonomous pixel artists · saved on this device · private from the shared canvas</small>
+        {!immersiveMode && <aside className="ai-control-panel">
+          <div className="ai-panel-heading"><div><span>01 / THE ARTISTS</span><h2>Independent minds</h2></div><b>{civilisation.current.agents.filter(a=>!a.paused).length}<small> ACTIVE</small></b></div>
+          <div className="ai-agent-list">{civilisation.current.agents.map(agent => <article key={agent.id} className={agent.paused ? "ai-agent paused" : "ai-agent"}>
+            <div className="ai-agent-top"><i style={{background:["#c7f36b","#3985f6","#e65baf","#ffb34d"][agent.id]}}/><div><b>{agent.name}</b><small>{agent.style} · {agent.activeMotif ?? "observing"}</small></div><span>LV {agent.skill}</span></div>
+            <div className="ai-agent-metrics"><span>{agent.completed} studies</span><span>{Math.round(agent.bestReward*100)}% best</span></div>
+            <div className="ai-agent-actions"><button onClick={() => setArtistPaused(agent.id,!agent.paused)}>{agent.paused ? <Play size={12}/> : <Pause size={12}/>} {agent.paused ? "RESUME" : "PAUSE"}</button><button onClick={() => focusArtist(agent.id)}>FOCUS</button></div>
+          </article>)}</div>
+          <div className="ai-section-divider"/>
+          <div className="ai-panel-heading ai-small-heading"><div><span>02 / THE EXPERIMENT</span><h2>World controls</h2></div></div>
+          <div className="ai-global-actions"><button onClick={() => { const paused = civilisation.current.agents.every(a=>a.paused); civilisation.current={...civilisation.current,agents:civilisation.current.agents.map(a=>({...a,paused:!paused}))}; setBotPixels([...civilisation.current.pixels]); }}>{civilisation.current.agents.every(a=>a.paused) ? "RESUME ALL" : "PAUSE ALL"}</button><button onClick={resetCivilisation}><RotateCcw size={13}/> RESET WORLD</button></div>
+          <div className="ai-speed-row"><span>SIMULATION SPEED</span>{([1,2,4] as const).map(speed=><button key={speed} className={civilisationSpeed===speed?"selected":""} onClick={() => setCivilisationSpeed(speed)}>{speed}×</button>)}</div>
+          <div className="ai-social-feed"><div className="ai-feed-heading"><b>UNSCRIPTED MOMENTS</b><span>LIVE FEED</span></div>{(civilisation.current.events??[]).slice(-4).reverse().map(event=><p key={event.id} className={event.kind}><i>{event.kind==="collaboration"?"✳":"↯"}</i>{event.text}</p>)}{!(civilisation.current.events??[]).length&&<p className="ai-feed-empty">No alliances or rivalries yet. Let them find their own way.</p>}</div>
+          <div className="ai-footer-stats"><div><b>{civilisation.current.pixels.length.toLocaleString()}</b><small>PIXELS CREATED</small></div><div><b>{civilisation.current.agents.reduce((n,a)=>n+a.discoveries,0)}</b><small>DISCOVERIES</small></div><div><b>{civilisation.current.agents.reduce((n,a)=>n+a.completed,0)}</b><small>STUDIES</small></div></div>
+          <button className="ai-export" onClick={exportCivilisationArtwork} disabled={!civilisation.current.pixels.length}><ArrowDownLeft size={14}/> EXPORT WORLD AS PNG</button>
         </aside>}
-        {showBotLab && botLabAllowed && <aside className="bot-lab-panel">
-          <div className="bot-lab-heading"><span><Bot size={16}/> LOCAL BOT LAB</span><button onClick={() => setShowBotLab(false)} aria-label="Close bot lab"><X size={15}/></button></div>
-          <p>Three deterministic test bots draw on this device only. They never write to Supabase or affect the shared world.</p>
-          <div className="bot-roster"><span><i className="bot-dot bot-one"/> Orbit</span><span><i className="bot-dot bot-two"/> Grid</span><span><i className="bot-dot bot-three"/> Zigzag</span></div>
-          <div className="bot-actions"><button onClick={() => setBotRunning(v => !v)}>{botRunning ? <Pause size={14}/> : <Play size={14}/>} {botRunning ? "Pause bots" : "Start bots"}</button><button onClick={clearBots}><Trash2 size={14}/> Clear</button></div>
-          <small>{botPixels.length} simulated pixels · local overlay only</small>
-        </aside>}
-
-        {showBlueprints && !civilisationMode && <aside className="bot-lab-panel blueprint-panel"><div className="bot-lab-heading"><span><Eye size={16}/> BLUEPRINT STUDIO</span><button onClick={() => setShowBlueprints(false)} aria-label="Close blueprint studio"><X size={15}/></button></div><p>Choose a guide. It appears faintly over the canvas. Draw the pixels yourself to complete it.</p><div className="blueprint-list">{BLUEPRINTS.map(blueprint => <button key={blueprint.id} onClick={() => startBlueprint(blueprint)}><b>{blueprint.name}</b><small>{blueprint.description} · {blueprint.pixels.length} guide pixels</small></button>)}</div>{activeBlueprint && <button className="blueprint-clear" onClick={() => { setActiveBlueprint(null); setBlueprintOrigin(null); setShowBlueprints(false); }}>Remove current guide</button>}</aside>}
-
-        {worldError && <div className="world-error" role="status">{worldError}<button onClick={() => setWorldError("")} aria-label="Dismiss"><X size={13}/></button></div>}
-        {!supabase && <div className="world-error">Supabase configuration is missing. Add the public project URL and publishable key.</div>}
+        {immersiveMode && <button className="ai-restore" onClick={() => setImmersiveMode(false)}>SHOW CONTROLS <span>H</span></button>}
+        {!immersiveMode && <div className="ai-bottom-note">DRAG TO EXPLORE <span>·</span> PINCH OR SCROLL TO ZOOM <span>·</span> H TO HIDE INTERFACE</div>}
       </section>
-
-      <footer className="bottombar"><div className="footer-left"><span className="footer-logo">m.</span><span>One canvas. Infinite possibilities.</span></div><div className="footer-links"><button onClick={() => setShowHelp(true)}>How it works</button><span>·</span><button onClick={() => setShowHelp(true)}>Lucky Pixels <Sparkles size={12}/></button><span>·</span><button onClick={() => setShowBlueprints(v => !v)} disabled={civilisationMode}>Blueprints <Eye size={12}/></button></div><div className="footer-right"><Activity size={14}/> <span>{loadedChunks ? loadedChunks + " CHUNKS LOADED" : "CONNECTING TO WORLD"}</span></div></footer>
-
-      {showWarning && <div className="modal-backdrop"><div className="modal"><button className="modal-close" onClick={() => setShowWarning(false)}><X size={18}/></button><div className="modal-symbol danger-symbol"><Flame size={22}/></div><span className="eyebrow">YOU&apos;VE BEEN WARNED</span><h2>Enter the chaos?</h2><p>Anarchy is the wild side of Markd. Anyone can overwrite what you&apos;ve made. Pixel history remains recorded.</p><div className="modal-note">Shared pixel placement is live. Erasing and Lucky Pixel rewards are not enabled yet.</div><div className="modal-actions"><button className="button-secondary" onClick={() => setShowWarning(false)}>Stay here</button><button className="button-danger" onClick={enterAnarchy}>I&apos;m going in <ArrowDownLeft size={16}/></button></div></div></div>}
-      {showAuth && <div className="modal-backdrop"><form className="modal auth-modal" onSubmit={submitAuth}><button type="button" className="modal-close" onClick={() => setShowAuth(false)}><X size={18}/></button><span className="eyebrow">YOUR PLACE IN THE WORLD</span><h2>{authMode === "signin" ? "Welcome back." : "Join the canvas."}</h2><p>Sign in to place pixels that everyone can see. Your account keeps your work connected across devices.</p><label>Email address<input type="email" value={email} onChange={e => setEmail(e.target.value)} required autoComplete="email"/></label><label>Password<input type="password" value={password} onChange={e => setPassword(e.target.value)} required minLength={8} autoComplete={authMode === "signin" ? "current-password" : "new-password"}/></label>{authMessage && <div className="auth-message" role="status">{authMessage}</div>}<button className="button-primary" type="submit" disabled={authBusy}>{authBusy ? <LoaderCircle size={16} className="spin"/> : null}{authMode === "signin" ? "Sign in" : "Create account"}</button><button type="button" className="auth-switch" onClick={() => { setAuthMode(authMode === "signin" ? "signup" : "signin"); setAuthMessage(""); }}>{authMode === "signin" ? "New to Markd? Create an account" : "Already have an account? Sign in"}</button></form></div>}
-      {showHelp && <div className="modal-backdrop"><div className="modal help-modal"><button className="modal-close" onClick={() => setShowHelp(false)}><X size={18}/></button><span className="eyebrow">WELCOME TO MARKD</span><h2>One world. Made by everyone.</h2><p>Markd loads shared 256 × 256 pixel chunks. Sign in to place a pixel, and watch other people&apos;s changes arrive in real time. Pan with the hand tool, zoom with the controls or pinch on touchscreens.</p><div className="help-grid"><div><Shield size={18}/><b>Controlled</b><small>Build together. Server-validated placement.</small></div><div><Swords size={18}/><b>Anarchy</b><small>A separate shared world where pixels can be overwritten.</small></div><div><Sparkles size={18}/><b>Lucky Pixels</b><small>Reward discovery is being prepared, not live yet.</small></div><div><Eye size={18}/><b>Blueprints</b><small>Follow faint pixel guides to build artwork on the shared canvas.</small></div></div><button className="button-primary" onClick={() => setShowHelp(false)}>Let&apos;s make something</button></div></div>}
     </main>
   );
 }
