@@ -600,6 +600,8 @@ export default function Home() {
     setBotPixels([]);
   }
 
+  useEffect(() => { enterCivilisation(); }, []);
+
   return (
     <main className={immersiveMode ? "app-shell ai-app immersive" : "app-shell ai-app"}>
       <header className="ai-topbar">
