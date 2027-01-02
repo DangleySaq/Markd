@@ -25,9 +25,16 @@ See [docs/multiplatform-architecture.md](docs/multiplatform-architecture.md) for
 
 ## Current milestone
 
-The initial interface has a pan/zoom canvas, pixel placement, erasing, colour palette, world switching and the Anarchy warning. The current drawing prototype is local to the browser and is not yet shared or persisted.
+MARKD is now an AI-art observation experiment. The web experience opens directly into a private, local simulation featuring four autonomous pixel artists: Mira, Orrin, Tavi and Nox.
 
-The shared coordinate helpers, versioned API contracts, sparse chunk codec and placement validator are groundwork for the common world protocol. The initial database migrations are applied to the dedicated Markd Supabase project. An authenticated `place-pixel` Edge Function, public `get-chunk` and paginated `get-changes` Edge Functions, and an atomic server-side placement RPC are deployed. Chunk and change tables are published to Supabase Realtime. The web client is not yet connected to these endpoints; profile and full account flows remain to be implemented.
+- Full-screen observation room with responsive desktop and mobile controls.
+- Four distinct artistic identities and palettes, with independent learning memories and evolving studies.
+- Artists can independently create, collaborate on another artist's work, or sabotage it. These are emergent rule-based behaviours, not yet trained AI reasoning.
+- Individual and global pause, 1×/2×/4× simulation speed, focus mode, hide-interface viewing and PNG export.
+- The simulation is local to the browser and does not write to Supabase or the shared canvas. Progress is saved locally on the device.
+- The previous public pixel canvas, worlds, accounts, blueprints, rewards and test Bot Lab are no longer part of the user-facing experience.
+
+Run `npm test` for the simulation checks. Run `npm run build` for the production build.
 
 ## Security principles
 
