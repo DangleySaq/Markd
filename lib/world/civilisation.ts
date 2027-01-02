@@ -1,7 +1,8 @@
 export type CivPixel = { x: number; y: number; color: string };
 export type Motif = "face" | "flower" | "heart" | "landscape" | "spiral" | "story";
+export type ArtistStyle = "geometric" | "organic" | "minimal" | "ornate" | "dreamlike" | "bold";
 export type CivAgent = {
-  id: number; name: string; homeX: number; homeY: number; skill: number;
+  id: number; name: string; style: ArtistStyle; homeX: number; homeY: number; skill: number;
   population: number; discoveries: number; drawStep: number;
   memory: Record<Motif, number>; activeMotif: Motif | null;
   strokeIndex: number; stroke: CivPixel[]; completed: number; bestReward: number; corrections?: number;
@@ -9,6 +10,7 @@ export type CivAgent = {
 export type CivState = { tick: number; pixels: CivPixel[]; agents: CivAgent[]; learned: Record<string, number> };
 
 const names = ["Mira", "Orrin", "Tavi", "Nox", "Edda", "Sol"];
+const styles: ArtistStyle[] = ["organic", "geometric", "dreamlike", "bold", "ornate", "minimal"];
 const palettes = [
   ["#c7f36b", "#8b6b58", "#f4e6c8", "#f0a5a5"],
   ["#3985f6", "#6d83a8", "#d9e8ff", "#ffb34d"],
@@ -32,8 +34,8 @@ const ellipse = (cx: number, cy: number, rx: number, ry: number, n: number, colo
 };
 function makeMotif(motif: Motif, agent: CivAgent): CivPixel[] {
   const x = agent.homeX, y = agent.homeY, [ink, shade, light, accent] = palettes[agent.id];
-  const level = agent.skill, phase = agent.completed, variation = hash(agent.id * 97 + phase * 13);
-  const detail = Math.min(5, Math.floor(level / 2));
+  const level = agent.skill, phase = agent.completed, variation = hash(agent.id * 97 + phase * 13 + agent.style.charCodeAt(0) * 7);
+  const detail = Math.min(5, Math.floor(level / 2) + (agent.style === "ornate" ? 1 : 0));
   if (motif === "face") {
     const radius = 11 + Math.round(variation * 3);
     const out = [...ellipse(x, y, radius, radius + 1, 64, ink),
@@ -162,7 +164,7 @@ function chooseMotif(agent: CivAgent): Motif {
 }
 export function createCivilisation(): CivState {
   return { tick: 0, pixels: [], agents: names.map((name, id) => ({
-    id, name, homeX: (id % 3 - 1) * 72, homeY: (Math.floor(id / 3) - .5) * 66,
+    id, name, style: styles[id], homeX: (id % 3 - 1) * 72, homeY: (Math.floor(id / 3) - .5) * 66,
     skill: 1, population: 1, discoveries: 0, drawStep: 0, memory: emptyMemory(),
     activeMotif: null, strokeIndex: 0, stroke: [], completed: 0, bestReward: 0,
   })), learned: { face: 0, flower: 0, heart: 0, landscape: 0, spiral: 0, story: 0 } };
