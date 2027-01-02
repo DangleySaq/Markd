@@ -35,3 +35,29 @@ test("starter blueprints contain valid, bounded pixel instructions",()=>{
   assert.ok(blueprint.pixels.every(p=>Number.isInteger(p.x)&&Number.isInteger(p.y)&&/^#[0-9a-f]{6}$/i.test(p.color)));
  }
 });
+
+
+test("artists develop more detailed studies as their skill rises",()=>{
+ let state=createCivilisation();
+ for(let i=0;i<900;i++) state=advanceCivilisation(state);
+ assert.ok(state.agents.every(agent=>agent.skill>=2));
+ assert.ok(state.agents.every(agent=>agent.completed>=3));
+ assert.ok(state.agents.every(agent=>agent.bestReward>0));
+ assert.ok(state.pixels.every(pixel=>Number.isSafeInteger(pixel.x)&&Number.isSafeInteger(pixel.y)&&/^#[0-9a-f]{6}$/i.test(pixel.color)));
+});
+
+test("long-running art sessions stay bounded and deterministic",()=>{
+ let a=createCivilisation(),b=createCivilisation();
+ for(let i=0;i<1800;i++){a=advanceCivilisation(a);b=advanceCivilisation(b);}
+ assert.equal(a.tick,1800);
+ assert.ok(a.pixels.length<=12000);
+ assert.deepEqual(a.pixels,b.pixels);
+ assert.deepEqual(a.agents.map(agent=>agent.memory),b.agents.map(agent=>agent.memory));
+});
+
+test("artists keep separate palettes and independent learning memories",()=>{
+ const state=createCivilisation();
+ assert.equal(new Set(state.agents.map(agent=>agent.id)).size,6);
+ assert.equal(new Set(state.agents.map(agent=>agent.homeX+":"+agent.homeY)).size,6);
+ assert.notEqual(state.agents[0].memory,state.agents[1].memory);
+});
