@@ -11,7 +11,7 @@ import type { User } from "@supabase/supabase-js";
 import { getSupabase } from "../lib/supabase/browser";
 import { getTestBotPixel } from "../lib/world/bots";
 import { BLUEPRINTS, type Blueprint } from "../lib/world/blueprints";
-import { advanceCivilisation, createCivilisation, type CivState } from "../lib/world/civilisation";
+import { advanceCivilisation, createCivilisation, type CivState, type LearningFocus } from "../lib/world/civilisation";
 import { gridLineStart, offsetForAnchor, screenToWorld, screenToWorldFloat, visibleChunkBounds } from "../lib/world/view";
 
 type Mode = "controlled" | "anarchy";
@@ -511,7 +511,7 @@ export default function Home() {
       const saved = localStorage.getItem("markd-civilisation-v1");
       if (saved) {
         const parsed = JSON.parse(saved) as CivState;
-        if (parsed.layoutVersion === 5 && Number.isSafeInteger(parsed.tick) && Array.isArray(parsed.pixels) && Array.isArray(parsed.agents) && parsed.agents.length === 4 && parsed.agents.every(agent => Number.isSafeInteger(agent.drawStep) && !!agent.memory && Array.isArray(agent.stroke) && Number.isSafeInteger(agent.strokeIndex))) civilisation.current = parsed;
+        if (parsed.layoutVersion === 6 && Number.isSafeInteger(parsed.tick) && Array.isArray(parsed.pixels) && Array.isArray(parsed.agents) && parsed.agents.length === 4 && parsed.agents.every(agent => Number.isSafeInteger(agent.drawStep) && !!agent.memory && Array.isArray(agent.stroke) && Number.isSafeInteger(agent.strokeIndex))) civilisation.current = parsed;
       }
     } catch { /* start fresh */ }
     setBotPixels(civilisation.current.pixels);
@@ -555,6 +555,26 @@ export default function Home() {
 
   function setArtistPaused(id: number, paused: boolean) {
     civilisation.current = { ...civilisation.current, agents: civilisation.current.agents.map(agent => agent.id === id ? { ...agent, paused } : agent) };
+    setBotPixels([...civilisation.current.pixels]);
+    try { localStorage.setItem("markd-civilisation-v1", JSON.stringify(civilisation.current)); } catch { /* optional storage */ }
+  }
+
+  function coachArtist(id: number, focus: LearningFocus) {
+    civilisation.current = {
+      ...civilisation.current,
+      agents: civilisation.current.agents.map(agent => agent.id === id
+        ? { ...agent, learningFocus: focus, lessonsLearned: (agent.lessonsLearned ?? 0) + 1, stroke: [], strokeIndex: 0, activeMotif: null }
+        : agent),
+    };
+    setBotPixels([...civilisation.current.pixels]);
+    try { localStorage.setItem("markd-civilisation-v1", JSON.stringify(civilisation.current)); } catch { /* optional storage */ }
+  }
+
+  function coachEveryone(focus: LearningFocus) {
+    civilisation.current = {
+      ...civilisation.current,
+      agents: civilisation.current.agents.map(agent => ({ ...agent, learningFocus: focus, lessonsLearned: (agent.lessonsLearned ?? 0) + 1, stroke: [], strokeIndex: 0, activeMotif: null })),
+    };
     setBotPixels([...civilisation.current.pixels]);
     try { localStorage.setItem("markd-civilisation-v1", JSON.stringify(civilisation.current)); } catch { /* optional storage */ }
   }
@@ -629,16 +649,21 @@ export default function Home() {
             <div className="ai-agent-top"><i style={{background:["#c7f36b","#3985f6","#e65baf","#ffb34d"][agent.id]}}/><div><b>{agent.name}</b><small>{agent.style} · {agent.activeMotif ?? "observing"}</small></div><span>LV {agent.skill}</span></div>
             <div className="ai-agent-metrics"><span>{agent.completed} studies</span><span>{Math.round(agent.bestReward*100)}% best</span></div>
             <div className="ai-agent-actions"><button onClick={() => setArtistPaused(agent.id,!agent.paused)}>{agent.paused ? <Play size={12}/> : <Pause size={12}/>} {agent.paused ? "RESUME" : "PAUSE"}</button><button onClick={() => focusArtist(agent.id)}>FOCUS</button></div>
+            <label className="ai-coach-label">TEACH THIS ARTIST <small>{agent.lessonsLearned ?? 0} lessons</small></label>
+            <div className="ai-coach-row"><select aria-label={"Learning focus for "+agent.name} value={agent.learningFocus ?? "experimentation"} onChange={e => coachArtist(agent.id,e.target.value as LearningFocus)}>
+              <option value="composition">Composition</option><option value="symmetry">Symmetry</option><option value="detail">Fine detail</option><option value="colour">Colour theory</option><option value="experimentation">Experimentation</option>
+            </select><button onClick={() => coachArtist(agent.id,agent.learningFocus ?? "experimentation")}>TEACH</button></div>
           </article>)}</div>
           <div className="ai-section-divider"/>
           <div className="ai-panel-heading ai-small-heading"><div><span>02 / THE EXPERIMENT</span><h2>World controls</h2></div></div>
           <div className="ai-global-actions"><button onClick={() => { const paused = civilisation.current.agents.every(a=>a.paused); civilisation.current={...civilisation.current,agents:civilisation.current.agents.map(a=>({...a,paused:!paused}))}; setBotPixels([...civilisation.current.pixels]); }}>{civilisation.current.agents.every(a=>a.paused) ? "RESUME ALL" : "PAUSE ALL"}</button><button onClick={resetCivilisation}><RotateCcw size={13}/> RESET WORLD</button></div>
           <div className="ai-speed-row"><span>SIMULATION SPEED</span>{([1,2,4] as const).map(speed=><button key={speed} className={civilisationSpeed===speed?"selected":""} onClick={() => setCivilisationSpeed(speed)}>{speed}×</button>)}</div>
+          <div className="ai-teach-all"><label htmlFor="teach-all-focus">TEACH ALL ARTISTS</label><div><select id="teach-all-focus" defaultValue="experimentation"><option value="composition">Composition</option><option value="symmetry">Symmetry</option><option value="detail">Fine detail</option><option value="colour">Colour theory</option><option value="experimentation">Experimentation</option></select><button onClick={() => { const select=document.getElementById("teach-all-focus") as HTMLSelectElement|null; if(select) coachEveryone(select.value as LearningFocus); }}>APPLY LESSON</button></div></div>
           <div className="ai-social-feed"><div className="ai-feed-heading"><b>UNSCRIPTED MOMENTS</b><span>LIVE FEED</span></div>{(civilisation.current.events??[]).slice(-4).reverse().map(event=><p key={event.id} className={event.kind}><i>{event.kind==="collaboration"?"✳":"↯"}</i>{event.text}</p>)}{!(civilisation.current.events??[]).length&&<p className="ai-feed-empty">No alliances or rivalries yet. Let them find their own way.</p>}</div>
           <div className="ai-footer-stats"><div><b>{civilisation.current.pixels.length.toLocaleString()}</b><small>PIXELS CREATED</small></div><div><b>{civilisation.current.agents.reduce((n,a)=>n+a.discoveries,0)}</b><small>DISCOVERIES</small></div><div><b>{civilisation.current.agents.reduce((n,a)=>n+a.completed,0)}</b><small>STUDIES</small></div></div>
           <button className="ai-export" onClick={exportCivilisationArtwork} disabled={!civilisation.current.pixels.length}><ArrowDownLeft size={14}/> EXPORT WORLD AS PNG</button>
         </aside>}
-        {immersiveMode && <button className="ai-restore" onClick={() => setImmersiveMode(false)}>SHOW CONTROLS <span>H</span></button>}
+        {immersiveMode && <button className="ai-restore" onClick={() => setImmersiveMode(false)} aria-label="Restore the control interface">☰ &nbsp; SHOW CONTROLS <span>H</span></button>}
         {!immersiveMode && <div className="ai-bottom-note">DRAG TO EXPLORE <span>·</span> PINCH OR SCROLL TO ZOOM <span>·</span> H TO HIDE INTERFACE</div>}
       </section>
     </main>
