@@ -10,6 +10,7 @@ import {
 import type { User } from "@supabase/supabase-js";
 import { getSupabase } from "../lib/supabase/browser";
 import { getTestBotPixel } from "../lib/world/bots";
+import { BLUEPRINTS, type Blueprint } from "../lib/world/blueprints";
 import { advanceCivilisation, createCivilisation, type CivState } from "../lib/world/civilisation";
 import { gridLineStart, offsetForAnchor, screenToWorld, screenToWorldFloat, visibleChunkBounds } from "../lib/world/view";
 
@@ -52,6 +53,9 @@ export default function Home() {
   const [botLabAllowed, setBotLabAllowed] = useState(false);
   const [botRunning, setBotRunning] = useState(false);
   const [civilisationMode, setCivilisationMode] = useState(false);
+  const [showBlueprints, setShowBlueprints] = useState(false);
+  const [activeBlueprint, setActiveBlueprint] = useState<Blueprint | null>(null);
+  const [blueprintOrigin, setBlueprintOrigin] = useState<{x:number;y:number} | null>(null);
   const [civilisationRunning, setCivilisationRunning] = useState(true);
   const [civilisationTick, setCivilisationTick] = useState(0);
   const [civilisationPopulation, setCivilisationPopulation] = useState(6);
@@ -254,6 +258,24 @@ export default function Home() {
         }
       }
       drawPoints(botPixels, true);
+      if (activeBlueprint && blueprintOrigin && !civilisationMode) {
+        ctx.save();
+        for (const pixel of activeBlueprint.pixels) {
+          const sx = originX + (blueprintOrigin.x + pixel.x) * cell;
+          const sy = originY + (blueprintOrigin.y + pixel.y) * cell;
+          if (sx > -cell && sy > -cell && sx < rect.width && sy < rect.height) {
+            const existing = pixelsRef.current.get((blueprintOrigin.x + pixel.x) + ":" + (blueprintOrigin.y + pixel.y));
+            ctx.globalAlpha = existing?.color === pixel.color ? .18 : .42;
+            ctx.fillStyle = pixel.color;
+            ctx.fillRect(sx, sy, cell + .2, cell + .2);
+            ctx.globalAlpha = .8;
+            ctx.strokeStyle = pixel.color;
+            ctx.lineWidth = Math.max(1, cell * .08);
+            ctx.strokeRect(sx + 1, sy + 1, Math.max(0,cell - 2), Math.max(0,cell - 2));
+          }
+        }
+        ctx.restore();
+      }
 
       if (cell >= 5) {
         ctx.strokeStyle = "rgba(220,228,245," + Math.max(0.035, Math.min(0.14, cell / 180)) + ")";
@@ -274,7 +296,7 @@ export default function Home() {
     const observer = new ResizeObserver(schedule);
     observer.observe(stage);
     return () => { cancelAnimationFrame(frame); observer.disconnect(); };
-  }, [pixelRevision, botPixels, zoom, offset.x, offset.y]);
+  }, [pixelRevision, botPixels, zoom, offset.x, offset.y, activeBlueprint, blueprintOrigin, civilisationMode]);
 
   async function paintAt(point: { x: number; y: number }) {
     if (civilisationMode) return;
@@ -572,11 +594,11 @@ export default function Home() {
         {!supabase && <div className="world-error">Supabase configuration is missing. Add the public project URL and publishable key.</div>}
       </section>
 
-      <footer className="bottombar"><div className="footer-left"><span className="footer-logo">m.</span><span>One canvas. Infinite possibilities.</span></div><div className="footer-links"><button onClick={() => setShowHelp(true)}>How it works</button><span>·</span><button onClick={() => setShowHelp(true)}>Lucky Pixels <Sparkles size={12}/></button><span>·</span><button onClick={() => setShowHelp(true)}>Blueprints <Eye size={12}/></button></div><div className="footer-right"><Activity size={14}/> <span>{loadedChunks ? loadedChunks + " CHUNKS LOADED" : "CONNECTING TO WORLD"}</span></div></footer>
+      <footer className="bottombar"><div className="footer-left"><span className="footer-logo">m.</span><span>One canvas. Infinite possibilities.</span></div><div className="footer-links"><button onClick={() => setShowHelp(true)}>How it works</button><span>·</span><button onClick={() => setShowHelp(true)}>Lucky Pixels <Sparkles size={12}/></button><span>·</span><button onClick={() => setShowBlueprints(v => !v)}>Blueprints <Eye size={12}/></button></div><div className="footer-right"><Activity size={14}/> <span>{loadedChunks ? loadedChunks + " CHUNKS LOADED" : "CONNECTING TO WORLD"}</span></div></footer>
 
       {showWarning && <div className="modal-backdrop"><div className="modal"><button className="modal-close" onClick={() => setShowWarning(false)}><X size={18}/></button><div className="modal-symbol danger-symbol"><Flame size={22}/></div><span className="eyebrow">YOU&apos;VE BEEN WARNED</span><h2>Enter the chaos?</h2><p>Anarchy is the wild side of Markd. Anyone can overwrite what you&apos;ve made. Pixel history remains recorded.</p><div className="modal-note">Shared pixel placement is live. Erasing and Lucky Pixel rewards are not enabled yet.</div><div className="modal-actions"><button className="button-secondary" onClick={() => setShowWarning(false)}>Stay here</button><button className="button-danger" onClick={enterAnarchy}>I&apos;m going in <ArrowDownLeft size={16}/></button></div></div></div>}
       {showAuth && <div className="modal-backdrop"><form className="modal auth-modal" onSubmit={submitAuth}><button type="button" className="modal-close" onClick={() => setShowAuth(false)}><X size={18}/></button><span className="eyebrow">YOUR PLACE IN THE WORLD</span><h2>{authMode === "signin" ? "Welcome back." : "Join the canvas."}</h2><p>Sign in to place pixels that everyone can see. Your account keeps your work connected across devices.</p><label>Email address<input type="email" value={email} onChange={e => setEmail(e.target.value)} required autoComplete="email"/></label><label>Password<input type="password" value={password} onChange={e => setPassword(e.target.value)} required minLength={8} autoComplete={authMode === "signin" ? "current-password" : "new-password"}/></label>{authMessage && <div className="auth-message" role="status">{authMessage}</div>}<button className="button-primary" type="submit" disabled={authBusy}>{authBusy ? <LoaderCircle size={16} className="spin"/> : null}{authMode === "signin" ? "Sign in" : "Create account"}</button><button type="button" className="auth-switch" onClick={() => { setAuthMode(authMode === "signin" ? "signup" : "signin"); setAuthMessage(""); }}>{authMode === "signin" ? "New to Markd? Create an account" : "Already have an account? Sign in"}</button></form></div>}
-      {showHelp && <div className="modal-backdrop"><div className="modal help-modal"><button className="modal-close" onClick={() => setShowHelp(false)}><X size={18}/></button><span className="eyebrow">WELCOME TO MARKD</span><h2>One world. Made by everyone.</h2><p>Markd loads shared 256 × 256 pixel chunks. Sign in to place a pixel, and watch other people&apos;s changes arrive in real time. Pan with the hand tool, zoom with the controls or pinch on touchscreens.</p><div className="help-grid"><div><Shield size={18}/><b>Controlled</b><small>Build together. Server-validated placement.</small></div><div><Swords size={18}/><b>Anarchy</b><small>A separate shared world where pixels can be overwritten.</small></div><div><Sparkles size={18}/><b>Lucky Pixels</b><small>Reward discovery is being prepared, not live yet.</small></div><div><Eye size={18}/><b>Blueprints</b><small>Guided artwork is on the roadmap.</small></div></div><button className="button-primary" onClick={() => setShowHelp(false)}>Let&apos;s make something</button></div></div>}
+      {showHelp && <div className="modal-backdrop"><div className="modal help-modal"><button className="modal-close" onClick={() => setShowHelp(false)}><X size={18}/></button><span className="eyebrow">WELCOME TO MARKD</span><h2>One world. Made by everyone.</h2><p>Markd loads shared 256 × 256 pixel chunks. Sign in to place a pixel, and watch other people&apos;s changes arrive in real time. Pan with the hand tool, zoom with the controls or pinch on touchscreens.</p><div className="help-grid"><div><Shield size={18}/><b>Controlled</b><small>Build together. Server-validated placement.</small></div><div><Swords size={18}/><b>Anarchy</b><small>A separate shared world where pixels can be overwritten.</small></div><div><Sparkles size={18}/><b>Lucky Pixels</b><small>Reward discovery is being prepared, not live yet.</small></div><div><Eye size={18}/><b>Blueprints</b><small>Follow faint pixel guides to build artwork on the shared canvas.</small></div></div><button className="button-primary" onClick={() => setShowHelp(false)}>Let&apos;s make something</button></div></div>}
     </main>
   );
 }
