@@ -89,3 +89,5 @@
 .blueprint-progress{display:grid;gap:8px;margin:12px 0;color:#cbd7ed;font:10px var(--mono)}
 .blueprint-progress>div{height:7px;border-radius:99px;background:#363b49;overflow:hidden}
 .blueprint-progress i{display:block;height:100%;border-radius:99px;background:#9bbcff;transition:width .2s ease}
+
+@media(max-width:700px){.blueprint-panel{max-height:calc(100dvh - 115px);overflow-y:auto}}
